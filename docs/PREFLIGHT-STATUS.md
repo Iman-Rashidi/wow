@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#136 / run ID 47601260654** on code commit `c8bb0fb29cf920a28e9db558ca1998b6e5be695a`.
+Latest verified successful GitHub Actions run: **#140 / run ID 47601538994** on test commit `514855a895fc249ac20d57a61dd7eb69702df811`. The earlier code and harness validation #138 / run ID `47601435514` also passed on commit `ef48407340b6b4f63b5e40c1350623a1b892e29c`.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -35,11 +35,11 @@ Latest verified successful GitHub Actions run: **#136 / run ID 47601260654** on 
 - Deterministic timestamp fixtures verify the current index-age classification at the 7-day fresh boundary, 14-day aging boundary, stale (>14-day) case, and future timestamp clock-skew case. These test current implementation behavior only; they do not establish or replace the missing approved U1–U4 definitions.
 - Network hardening rejects malformed default-route output instead of treating any non-empty text as a valid route; fixtures cover IPv6 route/address presence, absent IPv4 evidence, and malformed IPv4/IPv6 route output.
 - DNS now requires a syntactically valid IPv4 address from `getent`; a zero exit code with malformed output remains WARNING. Resolver failure and malformed-answer fixtures pass.
-- Run #136 passed Bash syntax, ShellCheck, and all offline harness fixtures, including UFW IPv6-disabled/unverified, active-IPv6-without-explicit-IPv6-firewall-evidence, and non-empty nftables fail-closed regression cases.
+- Run #136 passed Bash syntax, ShellCheck, and all offline harness fixtures, including UFW IPv6-disabled/unverified, active-IPv6-without-explicit-IPv6-firewall-evidence, and non-empty nftables fail-closed regression cases.\n- Run #138 passed after adding a firewalld-running/zone-policy-unknown fixture alongside restrictive iptables INPUT DROP evidence; aggregate firewall status remains WARNING.\n- Run #140 passed after adding a firewalld state-query error fixture alongside restrictive iptables INPUT DROP evidence; unknown firewalld state remains WARNING. The harness stubs the command response and does not validate real firewalld zone semantics.
 - F1–F9 exact original definitions were not present in the recovered project context; do not infer or redefine them. Retrieve the original approved checklist before claiming full F1–F16 completion.
 - Parser remains conservative and incomplete: non-empty nftables rulesets are now explicitly forced to WARNING because the current text parser does not semantically validate all rule expressions, jumps/gotos, sets, NAT, tables, interfaces, address/port scopes, connection tracking, flowtables, bridge families, or packet paths. Parser output is diagnostic only and cannot establish nftables PASS.
 
-Run #136 is a CI fixture test on GitHub Actions' Ubuntu runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
+Run #140 is a CI fixture test on GitHub Actions' Ubuntu runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
 ## Strict read-only boundaries
 
 The audit does not install/update packages, modify firewall rules, change DNS/routes, start/stop/enable services, create users, generate keys, write configuration, or download/execute remote scripts.
