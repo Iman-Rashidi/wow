@@ -45,7 +45,7 @@ Self-managed VPN infrastructure for Android and Windows/Linux, with user-control
 ## Current status
 - GitOps skeleton and peer-registry validation exist on `main`.
 - Preflight foundation is being developed on `feature/preflight-foundation-2026-12-06` in draft PR #1.
-- Preflight `0.2.0-dev` includes read-only system, network, first-pass firewall, service, APT-simulation, and selected permissions inventory plus an offline stub-based harness. Latest GitHub Actions run #59 passed Bash syntax, ShellCheck, and the expanded harness, including nftables partial/failed parser states. Firewall F1–F16 and Updates U1–U5 are not yet fully ported; the script deliberately returns `NOT_READY` and is not a VPS readiness gate.
+- Preflight `0.2.0-dev` includes read-only system, network, first-pass firewall, service, APT-simulation, and selected permissions inventory plus an offline stub-based harness. Last verified successful GitHub Actions run #61 passed Bash syntax, ShellCheck, and the then-current harness. Additional multi-chain nftables, root-limited firewall visibility, and firewalld uncertainty fixtures have since been committed but are awaiting a verified CI run. Firewall F1–F16 and Updates U1–U5 are not yet fully ported; the script deliberately returns `NOT_READY` and is not a VPS readiness gate.
 - No VPS is approved or provisioned; no tunnel is active; no VPN software has been deployed.
 - Hosting feasibility remains unresolved. Do not create a cloud resource until a provider passes the documented acceptance gates and the owner approves it.
 
