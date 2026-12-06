@@ -181,7 +181,7 @@ if has nft; then
     FW_RULESET=true
     # Deliberately conservative text parser: count input base chains and policies.
     NFT_INPUT="$(printf '%s\n' "$NFT_OUT" | awk '
-      /^\s*chain[[:space:]]+input[[:space:]]*\{/ {inside=1; depth=1; next}
+      /^[[:space:]]*chain[[:space:]]+input[[:space:]]*\{/ {inside=1; depth=1; next}
       inside { if ($0 ~ /\{/) depth++; if ($0 ~ /\}/) depth--; if ($0 ~ /policy[[:space:]]+(drop|reject)/) d++; if ($0 ~ /policy[[:space:]]+accept/) a++; if (depth<=0) inside=0 }
       END {print d+0, a+0}
     ')"
