@@ -134,6 +134,18 @@ table inet filter {
 }
 RULES
   exit 0
+elif [ "${STUB_NFT_MODE:-permission}" = no_input ]; then
+  cat <<'RULES'
+table inet filter {
+ chain forward {
+  type filter hook forward priority filter; policy drop;
+ }
+}
+RULES
+  exit 0
+elif [ "${STUB_NFT_MODE:-permission}" = unknown ]; then
+  echo 'unexpected backend inspection error' >&2
+  exit 2
 fi
 echo 'Operation not permitted' >&2
 exit 1
@@ -319,6 +331,51 @@ ids={x["id"]:x for x in d["results"]}
 assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
 assert "INPUT-DROP-rules-not-semantically-reviewed" in ids["fw:effective"]["detail"], ids["fw:effective"]
 print("PASS: iptables DROP with unreviewed ACCEPT rules cannot produce firewall PASS")
+PY
+
+# F10: an explicit iptables INPUT ACCEPT policy is a backend conflict.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=accept PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/iptables-policy-accept.json" 2>"$TMP/iptables-policy-accept.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "iptables ACCEPT policy fixture must return development exit 2"
+python3 - "$TMP/iptables-policy-accept.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "INPUT-ACCEPT" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: iptables INPUT ACCEPT policy is surfaced as a firewall conflict")
+PY
+
+# F11: a ruleset without an input hook cannot establish inbound policy.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=no_input PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-no-input.json" 2>"$TMP/nft-no-input.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "nft no-input fixture must return development exit 2"
+python3 - "$TMP/nft-no-input.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "parsed-partially" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: nftables ruleset without input hook cannot produce firewall PASS")
+PY
+
+# F14: unknown backend state takes priority over restrictive evidence from another backend.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=unknown STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-unknown-state.json" 2>"$TMP/fw-unknown-state.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "unknown firewall state fixture must return development exit 2"
+python3 - "$TMP/fw-unknown-state.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "nft=unknown-state" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: unknown firewall backend state overrides restrictive evidence")
 PY
 
 # F16: readable restrictive evidence must not hide another backend's root-limited state.
