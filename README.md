@@ -60,3 +60,6 @@ The Preflight workflow runs `bash -n`, ShellCheck, and an isolated harness. Thes
 
 
 Latest Systemd regression validation: GitHub Actions Run #171 / ID `47602678883` on commit `d34f9f43ccc63f004ce61e4dc5bb963020268e94` passed Bash syntax, ShellCheck, the expanded offline harness (all Systemd state classifications and missing runtime directory), and the Ubuntu 24.04 read-only runner smoke. This is not a root-complete VM or VPS acceptance test.
+
+
+Latest validation: GitHub Actions Run #174 / ID `47602810691` on commit `080e751b2f9dbe6ae1a33fade007e911d61b69d6` passed Bash syntax, ShellCheck, the expanded offline harness, and Ubuntu 24.04 read-only runner smoke. The harness includes a static read-only pattern scan and self-test for route/package mutation commands. This is not a formal proof of read-only behavior or a root-complete VM/VPS test.
