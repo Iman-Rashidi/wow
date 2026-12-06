@@ -94,7 +94,7 @@ chmod +x "$STUB"/*
 
 # All runs occur against a temporary fixture root and command stubs.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=degraded PATH="$STUB:$PATH" "$SCRIPT" --json >"$TMP/out.json" 2>"$TMP/out.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=degraded PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/out.json" 2>"$TMP/out.log"
 RC=$?
 set -e
 [[ "$RC" -eq 2 ]] || fail "development build must return exit 2, got $RC"
