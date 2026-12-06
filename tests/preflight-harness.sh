@@ -124,6 +124,16 @@ RULES
 elif [ "${STUB_NFT_MODE:-permission}" = broken ]; then
   printf 'table inet filter {\\n chain input {\\n type filter hook input priority filter; policy drop;\\n'
   exit 0
+elif [ "${STUB_NFT_MODE:-permission}" = accept_rule ]; then
+  cat <<'RULES'
+table inet filter {
+ chain input {
+  type filter hook input priority filter; policy drop;
+  tcp dport 443 accept
+ }
+}
+RULES
+  exit 0
 fi
 echo 'Operation not permitted' >&2
 exit 1
@@ -133,6 +143,7 @@ cat > "$STUB/$cmd" <<'EOF'
 #!/bin/sh
 case "${STUB_IPTABLES_MODE:-permission}" in
   drop) echo '-P INPUT DROP'; exit 0 ;;
+  drop_rules) printf '%s\n' '-P INPUT DROP' '-A INPUT -j ACCEPT'; exit 0 ;;
   accept) echo '-P INPUT ACCEPT'; exit 0 ;;
   *) echo 'Permission denied (you must be root)' >&2; exit 1 ;;
 esac
@@ -279,6 +290,36 @@ else:
 print("PASS: nftables multiple input chains "+sys.argv[2]+" retain parser evidence while aggregate remains WARNING")
 PY
 done
+
+# A restrictive nftables base-chain policy with an ACCEPT verdict rule is not a clean PASS.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=accept_rule PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-accept-rule.json" 2>"$TMP/nft-accept-rule.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "nft accept-rule fixture must return development exit 2"
+python3 - "$TMP/nft-accept-rule.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "nft=parsed-partially" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: nftables ACCEPT verdict rule prevents a restrictive-policy PASS")
+PY
+
+# iptables default DROP plus unreviewed INPUT ACCEPT rules must not produce PASS.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop_rules PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/iptables-accept-rule.json" 2>"$TMP/iptables-accept-rule.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "iptables accept-rule fixture must return development exit 2"
+python3 - "$TMP/iptables-accept-rule.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "INPUT-DROP-rules-not-semantically-reviewed" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: iptables DROP with unreviewed ACCEPT rules cannot produce firewall PASS")
+PY
 
 # F16: readable restrictive evidence must not hide another backend's root-limited state.
 set +e
