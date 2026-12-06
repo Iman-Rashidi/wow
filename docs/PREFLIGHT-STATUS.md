@@ -94,3 +94,14 @@ Hosting acceptance remains a separate gate. No VPS is currently approved or prov
 - Run #161 / ID `47602179523` passed syntax and ShellCheck but failed an nftables fixture because the newly restricted PATH omitted the `cat` utility used by the fixture stub. `cat` was added explicitly to the harness utility whitelist.
 - Run #163 / ID `47602229587` then passed the full isolated harness. Run #165 subsequently passed the Ubuntu 24.04 runner smoke as well.
 - These failed intermediate runs remain part of the audit history; they are not represented as successful validations.
+
+
+## Systemd regression expansion — Run #171 (2026-12-06)
+
+- Commit: `d34f9f43ccc63f004ce61e4dc5bb963020268e94`.
+- GitHub Actions Run #171 / ID `47602678883`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, offline regression harness, and live read-only Ubuntu 24.04 smoke all passed.
+- Harness now checks Systemd states `multiline`, `running_bad_rc`, `unknown`, `starting`, `stopping`, `maintenance`, and `offline`; offline must be BLOCKED and all other non-healthy states WARNING.
+- Harness also removes the fixture's `/run/systemd/system` directory and verifies that the audit reports Systemd BLOCKED rather than assuming a healthy service manager.
+- This remains stub-based state-machine coverage plus non-root runner smoke; it is not a root-complete Ubuntu VM or VPS acceptance test.
+- PR #1 remains Draft/Open/Unmerged; main and host/network configuration remain unchanged.
