@@ -38,10 +38,22 @@ EOF
 cat > "$STUB/ip" <<'EOF'
 #!/bin/sh
 case "$*" in
-  *'-4 -o addr show scope global'*) echo '2: eth0 inet 192.0.2.10/24 scope global eth0' ;;
-  *'-6 -o addr show scope global'*) ;;
-  *'-4 route show default'*) echo 'default via 192.0.2.1 dev eth0' ;;
-  *'-6 route show default'*) ;;
+  *'-4 -o addr show scope global'*)
+    [ "${STUB_IPV4_ADDR:-1}" = 0 ] || echo '2: eth0 inet 192.0.2.10/24 scope global eth0' ;;
+  *'-6 -o addr show scope global'*)
+    [ "${STUB_IPV6_ADDR:-0}" = 1 ] && echo '3: eth0 inet6 2001:db8::10/64 scope global' ;;
+  *'-4 route show default'*)
+    case "${STUB_IPV4_ROUTE:-default}" in
+      default) echo 'default via 192.0.2.1 dev eth0' ;;
+      malformed) echo 'permission denied' ;;
+      absent) ;;
+    esac ;;
+  *'-6 route show default'*)
+    case "${STUB_IPV6_ROUTE:-absent}" in
+      default) echo 'default via 2001:db8::1 dev eth0' ;;
+      malformed) echo 'route query failed' ;;
+      absent) ;;
+    esac ;;
 esac
 EOF
 cat > "$STUB/getent" <<'EOF'
@@ -283,6 +295,38 @@ check_index_state "fresh-boundary" 604800 "fresh-estimate"
 check_index_state "aging-boundary" 1209600 "aging-estimate"
 check_index_state "stale" 1209601 "stale-estimate"
 check_index_state "clock-skew" -301 "unknown(clock-skew)"
+
+# Route/address edge cases: IPv6 present, IPv4 absent, and malformed route output.
+set +e
+STUB_IPV4_ADDR=0 STUB_IPV6_ADDR=1 STUB_IPV4_ROUTE=absent STUB_IPV6_ROUTE=default WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/route-v6.json" 2>"$TMP/route-v6.log"
+ROUTE_V6_RC=$?
+set -e
+[[ "$ROUTE_V6_RC" -eq 2 ]] || fail "IPv6 route fixture must retain development exit 2"
+python3 - "$TMP/route-v6.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["network:ipv4-address"]["status"]=="WARNING", ids["network:ipv4-address"]
+assert ids["network:ipv4-route"]["status"]=="WARNING", ids["network:ipv4-route"]
+assert ids["network:ipv6-address"]["status"]=="PASS", ids["network:ipv6-address"]
+assert ids["network:ipv6-route"]["status"]=="PASS", ids["network:ipv6-route"]
+print("PASS: IPv6 address/default route and absent IPv4 evidence are distinguished")
+PY
+
+set +e
+STUB_IPV4_ROUTE=malformed STUB_IPV6_ROUTE=malformed WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/route-malformed.json" 2>"$TMP/route-malformed.log"
+ROUTE_BAD_RC=$?
+set -e
+[[ "$ROUTE_BAD_RC" -eq 2 ]] || fail "malformed route fixture must retain development exit 2"
+python3 - "$TMP/route-malformed.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+for key in ("network:ipv4-route","network:ipv6-route"):
+    assert ids[key]["status"]=="WARNING", ids[key]
+    assert "not recognized" in ids[key]["detail"], ids[key]
+print("PASS: malformed route output cannot produce a route PASS")
+PY
 
 # Root-mode fixture: fake effective UID and stat metadata only inside this test.
 ROOT_STUB="$TMP/root-bin"
