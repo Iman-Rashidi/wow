@@ -1,0 +1,8 @@
+{
+  "id": "android-s23-ultra",
+  "name": "Samsung S23 Ultra",
+  "platform": "android",
+  "public_key": "REPLACE_WITH_A_REAL_32_BYTE_BASE64_PUBLIC_KEY",
+  "vpn_ip": "10.77.0.2/32",
+  "enabled": true
+}
