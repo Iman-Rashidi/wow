@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: wow-preflight-validation
-  cancel-in-progress: true
+  group: wow-preflight-validation-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   preflight:
