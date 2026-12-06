@@ -193,3 +193,11 @@ Reviewed the current `scripts/wow-preflight-audit.sh` (448 lines) after the Syst
 - Non-root and `sudo` root executions each emitted valid JSON with 31 unique records. The root execution verified `critical:root = PASS`; both executions retained the development gate `NOT_READY` and exit code 2.
 - This validates the root execution path on an ephemeral GitHub-hosted Ubuntu 24.04 runner. It is stronger than the earlier non-root smoke but is not a dedicated clean VM acceptance test: the runner has preinstalled tools and GitHub-specific services, and no separate snapshot/revert or minimal-image test was performed.
 - No user host, phone, home network, or VPS was touched. No deploy or merge occurred.
+
+## Latest PR-head verification — Run #202 (2026-12-06)
+
+- PR-head commit: `0b8b736f02031364eba1375956f738ee48bd900c`.
+- GitHub Actions Run #202 / ID `47603587557`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, isolated offline regression harness, non-root read-only smoke, and root-enabled read-only smoke all completed successfully.
+- This confirms the current PR head passes the existing development workflow. It does not close the outstanding Firewall F1–F16 or Updates U1–U5 requirements, does not replace a clean minimal-image VM acceptance, and is not VPS readiness evidence.
+- PR #1 remains Draft/Open/Unmerged. `main`, user devices, home network, and VPS infrastructure remain untouched.
