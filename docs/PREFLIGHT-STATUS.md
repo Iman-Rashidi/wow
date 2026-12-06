@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#197 / run ID 47603365424** on harness commit `bc98506c231e1579a0de50d4bc7cb7a0c3cec6a4`, using the GitHub-hosted Ubuntu 24.04 runner. The human report regression, permissions tests, and 31-record JSON smoke all passed. The live read-only smoke emitted valid JSON with 31 records and retained `NOT_READY`. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
+Latest verified successful GitHub Actions run: **#200 / run ID 47603520870** on workflow commit `69db0f2715de4ed31219fc684f44df793525a95c`, using the GitHub-hosted Ubuntu 24.04 runner. Non-root and root-enabled read-only smokes both passed with 31 records; root gate was PASS and development verdict remained NOT_READY. The live read-only smoke emitted valid JSON with 31 records and retained `NOT_READY`. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -183,3 +183,13 @@ Reviewed the current `scripts/wow-preflight-audit.sh` (448 lines) after the Syst
 - JSON mode is parsed in CI smoke, checks unique record IDs, and retains `NOT_READY`.
 - Critical-gate continuity fixture verifies independent inventory (including memory) continues after a critical failure.
 - This closes the current JSON/human presentation and independent-inventory regression task. It does not complete Firewall/Updates criteria or VM acceptance.
+
+
+## Root-enabled Ubuntu 24.04 runner smoke — Run #200 (2026-12-06)
+
+- Workflow commit: `69db0f2715de4ed31219fc684f44df793525a95c`.
+- GitHub Actions Run #200 / ID `47603520870`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, offline regression harness, non-root read-only smoke, and root-enabled read-only smoke all passed.
+- Non-root and `sudo` root executions each emitted valid JSON with 31 unique records. The root execution verified `critical:root = PASS`; both executions retained the development gate `NOT_READY` and exit code 2.
+- This validates the root execution path on an ephemeral GitHub-hosted Ubuntu 24.04 runner. It is stronger than the earlier non-root smoke but is not a dedicated clean VM acceptance test: the runner has preinstalled tools and GitHub-specific services, and no separate snapshot/revert or minimal-image test was performed.
+- No user host, phone, home network, or VPS was touched. No deploy or merge occurred.
