@@ -58,3 +58,29 @@ No account has been created and no server has been provisioned. Do not use false
 
 ## Next gate
 Continue researching providers whose published terms explicitly permit a personal VPN on a free tier. If no such provider can be verified, present the trade-off to the owner rather than silently switching to a paid service or weakening privacy requirements.
+
+
+## Candidate C: Openworld
+Official pages reviewed on 2026-12-06:
+- https://openworld.eu.org/
+- https://openworld.eu.org/faq
+- https://openworld.eu.org/tos
+- https://openworld.eu.org/privacy
+
+Claims on the provider's pages:
+- Free tier is described as permanent, with a 7-day lease that must be renewed once every 24 hours; an unrenewed instance is automatically suspended.
+- FAQ describes root SSH access, full systemd access, and running ordinary Linux workloads including proxies.
+- Network is described as NAT IPv4 plus a dedicated public IPv6 address.
+- The landing page says no card is required and Discord is required to get started. It does not establish that no phone or other Discord-account verification will be requested.
+- Published privacy policy says it collects username/email, account activity, IP/browser/device/session data, assigned server IPs, resource usage and control-panel activity; it also uses Discord OAuth.
+- Terms prohibit open proxies and VPNs for malicious purposes, but do not explicitly confirm that a private personal VPN is permitted.
+- Public UDP reachability, NAT port-forwarding details, resource quotas, bandwidth limits, regions, uptime commitment and host legal identity still require verification.
+
+Technical and policy concerns:
+- IPv6-only public ingress may not be reachable from every client network; the NAT IPv4 path must have documented inbound port forwarding and UDP support for the chosen protocol.
+- Daily renewal and automatic suspension make the service unsuitable as a dependable always-on gateway unless the operational renewal model is acceptable.
+- The VPN clause is not an explicit personal-VPN authorization. Do not infer permission from the absence of a blanket ban.
+- Discord OAuth and the provider's collection of IP/device/session data may not meet the owner's privacy threshold.
+
+Status: HOLD — a possible test-only candidate pending written confirmation of private personal VPN use, inbound UDP/port-forwarding behavior, resource quotas, legal operator identity, and whether account signup requires any phone/identity verification. No registration or deployment.
+
