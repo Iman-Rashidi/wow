@@ -276,6 +276,7 @@ if [[ "$OS_ID" == ubuntu || "$OS_ID" == debian ]]; then
   # on some package-manager versions. Strict read-only mode reports this gate
   # as unverified rather than risking a filesystem mutation.
   record "updates" "SKIPPED" "updates:unattended-policy" "not executed under strict read-only contract; unattended policy remains unverified"
+else
   record "updates" "SKIPPED" "updates:apt-simulation" "APT checks apply only to verified Debian/Ubuntu family"
   record "updates" "SKIPPED" "updates:unattended-policy" "APT checks apply only to verified Debian/Ubuntu family"
 fi
