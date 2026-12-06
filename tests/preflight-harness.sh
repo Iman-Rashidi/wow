@@ -202,8 +202,20 @@ esac
 EOF
 chmod +x "$ROOT_STUB"/*
 
+# Positive restrictive-policy fixtures need explicit readable iptables evidence.
+DROP_STUB="$TMP/drop-bin"
+mkdir -p "$DROP_STUB"
+for cmd in iptables ip6tables; do
+  cat > "$DROP_STUB/$cmd" <<'EOF'
+#!/bin/sh
+echo '-P INPUT DROP'
+exit 0
+EOF
+done
+chmod +x "$DROP_STUB"/*
+
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop PATH="$DROP_STUB:$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
 ROOT_RC=$?
 set -e
 [[ "$ROOT_RC" -eq 2 ]] || fail "root fixture must return development exit 2, got $ROOT_RC"
@@ -240,7 +252,7 @@ PY
 # nftables three-state parser: partial and failed parses must never yield firewall PASS.
 for nft_mode in partial broken; do
   set +e
-  WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE="$nft_mode" STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-$nft_mode.json" 2>"$TMP/nft-$nft_mode.log"
+  WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE="$nft_mode" PATH="$DROP_STUB:$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-$nft_mode.json" 2>"$TMP/nft-$nft_mode.log"
   NFT_RC=$?
   set -e
   [[ "$NFT_RC" -eq 2 ]] || fail "nft $nft_mode fixture must return development exit 2"
