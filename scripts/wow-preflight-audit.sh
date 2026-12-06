@@ -202,10 +202,10 @@ if has nft; then
         if (in_chain) {
           opens=gsub(/\\{/, "{", line)
           closes=gsub(/\\}/, "}", line)
-          if (line ~ /hook[[:space:]]+input([[:space:]]|$)/) has_input=1
-          if (line ~ /policy[[:space:]]+drop/) policy="drop"
-          else if (line ~ /policy[[:space:]]+reject/) policy="reject"
-          else if (line ~ /policy[[:space:]]+accept/) policy="accept"
+          if (index(line, "hook input") > 0) has_input=1
+          if (index(line, "policy drop") > 0) policy="drop"
+          else if (index(line, "policy reject") > 0) policy="reject"
+          else if (index(line, "policy accept") > 0) policy="accept"
           depth += opens - closes
           if (depth < 0) failed=1
           if (depth == 0) {
