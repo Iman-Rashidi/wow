@@ -196,7 +196,7 @@ if has nft; then
       BEGIN { in_chain=0; depth=0; input_count=0; drop_count=0; accept_count=0; partial_count=0; failed=0 }
       {
         line=$0
-        if (!in_chain && line ~ /^[[:space:]]*chain[[:space:]]+[[:alnum:]_.:-]+[[:space:]]*\\{/) {
+        if (!in_chain && index(line, "chain ") > 0 && index(line, "{") > 0) {
           in_chain=1; depth=1; has_input=0; policy=""; next
         }
         if (in_chain) {
@@ -239,7 +239,7 @@ if has nft; then
         fi
         ;;
       parsed-partially)
-        FW_UNKNOWN_POLICY=true; FW_DETAILS+=("nft=parsed-partially-input-chain-policy-unknown; partial=$NFT_PARTIAL_COUNT")
+        FW_UNKNOWN_POLICY=true; FW_DETAILS+=("nft=parsed-partially-input-chain-policy-unknown; chains=$NFT_INPUT_COUNT; drop=$NFT_DROP_COUNT; accept=$NFT_ACCEPT_COUNT; partial=$NFT_PARTIAL_COUNT")
         ;;
       *)
         FW_UNKNOWN_STATE=true; FW_DETAILS+=("nft=parse-failed")
