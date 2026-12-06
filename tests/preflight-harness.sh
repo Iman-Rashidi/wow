@@ -61,6 +61,7 @@ case "$1" in
     case "${STUB_SYSTEMD_STATE:-running}" in
       degraded) echo degraded; exit 1 ;;
       starting) echo starting; exit 2 ;;
+      initializing) echo initializing; exit 2 ;;
       stopping) echo stopping; exit 4 ;;
       maintenance) echo maintenance; exit 1 ;;
       offline) echo offline; exit 5 ;;
@@ -260,7 +261,7 @@ print("PASS: JSON schema, Systemd degraded state, independent inventory, firewal
 PY
 
 # Systemd output must be exactly one state token; all known states are classified.
-for state in multiline running_bad_rc unknown starting stopping maintenance offline; do
+for state in multiline running_bad_rc degraded unknown starting stopping initializing maintenance offline; do
   set +e
   STUB_SYSTEMD_STATE="$state" WOW_AUDIT_ROOT="$FS" PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/systemd-$state.json" 2>"$TMP/systemd-$state.log"
   SD_RC=$?
