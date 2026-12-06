@@ -192,7 +192,7 @@ if has nft; then
     FW_RULESET=true
     # Three-state text parser for visible base chains with hook input.
     # Braces inside quoted strings are a known limitation; this is not full nft semantics.
-    NFT_PARSE="$(printf '%s\\n' "$NFT_OUT" | awk '
+    NFT_PARSE="$(printf '%s\n' "$NFT_OUT" | awk '
       BEGIN { in_chain=0; depth=0; input_count=0; drop_count=0; accept_count=0; partial_count=0; failed=0 }
       {
         line=$0
