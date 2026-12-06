@@ -83,7 +83,12 @@ if [[ -r "$MEM_FILE" ]]; then
   MT="$(awk '/^MemTotal:/ {print $2;exit}' "$MEM_FILE")"
   MA="$(awk '/^MemAvailable:/ {print $2;exit}' "$MEM_FILE")"
   if [[ "$MT" =~ ^[0-9]+$ && "$MA" =~ ^[0-9]+$ ]]; then
-    record "hardware" "PASS" "system:memory" "total=$((MT/1024)) MiB; available=$((MA/1024)) MiB"
+    RAM_MIB=$((MT/1024))
+    if ((RAM_MIB>=1024)); then
+      record "hardware" "PASS" "system:memory" "total=$RAM_MIB MiB; available=$((MA/1024)) MiB"
+    else
+      record "hardware" "WARNING" "system:memory" "RAM below 1024 MiB minimum target: total=$RAM_MIB MiB; available=$((MA/1024)) MiB"
+    fi
   else record "hardware" "WARNING" "system:memory" "MemTotal/MemAvailable not parseable"; fi
 else record "hardware" "SKIPPED" "system:memory" "/proc/meminfo unavailable"; fi
 
@@ -103,15 +108,21 @@ if has df; then
   DL="$(df -Pm "$(root_path /)" 2>/dev/null | awk 'NR==2 {print $2, $4;exit}')"
   read -r DT DA <<< "$DL"
   if [[ "$DT" =~ ^[0-9]+$ && "$DA" =~ ^[0-9]+$ ]]; then
-    record "hardware" "PASS" "system:disk" "root filesystem total=${DT} MB; available=${DA} MB"
+    if ((DT>=10240)); then
+      record "hardware" "PASS" "system:disk" "root filesystem total=${DT} MB; available=${DA} MB (>=10240 MB)"
+    elif ((DT>=2048)); then
+      record "hardware" "WARNING" "system:disk" "root filesystem total=${DT} MB; available=${DA} MB (below 10240 MB target)"
+    else
+      record "hardware" "BLOCKED" "system:disk" "root filesystem total=${DT} MB; below 2048 MB minimum"
+    fi
   else record "hardware" "WARNING" "system:disk" "root filesystem capacity could not be parsed"; fi
 else record "hardware" "SKIPPED" "system:disk" "df unavailable"; fi
 
 # 3. Network: address scope is not proof of Internet reachability.
 section "3. Network"
 if has ip; then
-  ADDR4="$(ip -o -4 addr show scope global 2>/dev/null | awk '{print $4}' | paste -sd ',' -)"
-  ADDR6="$(ip -o -6 addr show scope global 2>/dev/null | awk '{print $4}' | paste -sd ',' -)"
+  ADDR4="$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | paste -sd ',' -)"
+  ADDR6="$(ip -6 -o addr show scope global 2>/dev/null | awk '{print $4}' | paste -sd ',' -)"
   ROUTE4="$(ip -4 route show default 2>/dev/null | head -n 1)"
   ROUTE6="$(ip -6 route show default 2>/dev/null | head -n 1)"
   if [[ -n "$ADDR4" ]]; then record "network" "PASS" "network:ipv4-address" "global-scope IPv4 address(es)=$ADDR4 (reachability not proven)"; else record "network" "WARNING" "network:ipv4-address" "no global-scope IPv4 address detected"; fi
