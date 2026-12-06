@@ -78,7 +78,7 @@ cat > "$STUB/ip" <<'EOF'
 #!/bin/sh
 case "$*" in
   *'-4 -o addr show scope global'*)
-    [ "${STUB_IPV4_ADDR:-1}" = 0 ] || echo "2: eth0 inet \${STUB_IPV4_VALUE:-192.0.2.10}/24 scope global eth0" ;;
+    [ "${STUB_IPV4_ADDR:-1}" = 0 ] || echo "2: eth0 inet ${STUB_IPV4_VALUE:-192.0.2.10}/24 scope global eth0" ;;
   *'-6 -o addr show scope global'*)
     [ "${STUB_IPV6_ADDR:-0}" = 1 ] && echo '3: eth0 inet6 2001:db8::10/64 scope global' ;;
   *'-4 route show default'*)
