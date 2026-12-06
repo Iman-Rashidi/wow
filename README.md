@@ -63,3 +63,6 @@ Latest Systemd regression validation: GitHub Actions Run #171 / ID `47602678883`
 
 
 Latest validation: GitHub Actions Run #174 / ID `47602810691` on commit `080e751b2f9dbe6ae1a33fade007e911d61b69d6` passed Bash syntax, ShellCheck, the expanded offline harness, and Ubuntu 24.04 read-only runner smoke. The harness includes a static read-only pattern scan and self-test for route/package mutation commands. This is not a formal proof of read-only behavior or a root-complete VM/VPS test.
+
+
+Latest Firewall validation: GitHub Actions Run #177 / ID `47602895411` passed Bash syntax, ShellCheck, offline regression harness, and Ubuntu 24.04 read-only runner smoke. A new fail-closed guard prevents active UFW default-deny configurations with explicit inbound ALLOW/LIMIT rules from producing firewall PASS until those rules are semantically reviewed. This remains conservative evidence handling, not complete firewall analysis.
