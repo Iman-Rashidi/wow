@@ -84,6 +84,30 @@ table inet filter {
 }
 RULES
   exit 0
+elif [ "${STUB_NFT_MODE:-permission}" = multi_drop ]; then
+  cat <<'RULES'
+table inet filter {
+ chain input {
+  type filter hook input priority filter; policy drop;
+ }
+ chain input_extra {
+  type filter hook input priority 10; policy drop;
+ }
+}
+RULES
+  exit 0
+elif [ "${STUB_NFT_MODE:-permission}" = mixed ]; then
+  cat <<'RULES'
+table inet filter {
+ chain input {
+  type filter hook input priority filter; policy drop;
+ }
+ chain input_extra {
+  type filter hook input priority 10; policy accept;
+ }
+}
+RULES
+  exit 0
 elif [ "${STUB_NFT_MODE:-permission}" = partial ]; then
   cat <<'RULES'
 table inet filter {
@@ -225,6 +249,26 @@ assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
 details=ids["fw:effective"]["detail"]
 assert "nft=" in details, details
 print("PASS: nftables "+sys.argv[2]+" parser state remains non-PASS")
+PY
+done
+
+# Multiple nftables input base chains: all restrictive may pass; mixed policy must warn.
+for nft_mode in multi_drop mixed; do
+  set +e
+  WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE="$nft_mode" PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-$nft_mode.json" 2>"$TMP/nft-$nft_mode.log"
+  NFT_RC=$?
+  set -e
+  [[ "$NFT_RC" -eq 2 ]] || fail "nft $nft_mode fixture must return development exit 2"
+  python3 - "$TMP/nft-$nft_mode.json" "$nft_mode" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+actual=ids["fw:effective"]["status"]
+expected="PASS" if sys.argv[2]=="multi_drop" else "WARNING"
+assert actual==expected, (sys.argv[2], ids["fw:effective"])
+if sys.argv[2]=="mixed":
+    assert "mixed" in ids["fw:effective"]["detail"] or "conflict" in ids["fw:effective"]["detail"].lower()
+print("PASS: nftables multiple input chains "+sys.argv[2]+" => "+actual)
 PY
 done
 
