@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#102 / run ID 47600022952** on commit `c08fdd4a565e5d54188bd5936519e3db00fdca55`.
+Latest verified successful GitHub Actions run: **#106 / run ID 47600225158** for branch commit `836d7e5a9a11e738f8a2b4c25c222c2764a75957` (PR merge-ref SHA `733c11b4507e9ce0d0e1f1be140ede5b4f33a3aa`).
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -31,17 +31,18 @@ Latest verified successful GitHub Actions run: **#102 / run ID 47600022952** on 
 - Firewall regression coverage includes the recoverable F10–F16 requirements: iptables INPUT ACCEPT conflict; nftables ruleset without input hook; all input base chains/mixed policies; firewalld unknown zone policy; unknown backend state priority; three-state parser partial/failed states; and F16 root-limited backend visibility.
 - Additional hardening verifies nftables ACCEPT verdicts and iptables DROP with unreviewed INPUT rules cannot produce clean PASS.
 - Permission regression coverage includes non-root ownership (WARNING), sensitive-path symlink (WARNING), and absent optional SSH host key (SKIPPED).
-- New APT regression cases verify that zero-upgrade simulation does not claim security PASS, unrecognized simulation output remains WARNING, and failed simulation is SKIPPED.
-- Run #100 initially failed because a test expected a specific detail string that did not match the implementation's valid unknown-index warning; the assertion was corrected to check the actual conservative outcome. Run #102 is the verified successful rerun.
+- APT regression cases verify zero-upgrade simulation remains WARNING, unrecognized output remains WARNING, failed simulation is SKIPPED, and pending upgrades remain WARNING.
+- Deterministic timestamp fixtures verify the current index-age classification at the 7-day fresh boundary, 14-day aging boundary, stale (>14-day) case, and future timestamp clock-skew case. These test current implementation behavior only; they do not establish or replace the missing approved U1–U4 definitions.
+- Run #106 passed Bash syntax, ShellCheck, and all offline harness fixtures, including all four timestamp cases.
 - F1–F9 exact original definitions were not present in the recovered project context; do not infer or redefine them. Retrieve the original approved checklist before claiming full F1–F16 completion.
 - Parser remains conservative and incomplete: it does not semantically validate all rule expressions, jumps/gotos, sets, NAT, tables, interfaces, address/port scopes, connection tracking, or packet paths.
 
-Run #102 is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
+Run #106 is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
 ## Strict read-only boundaries
 
 The audit does not install/update packages, modify firewall rules, change DNS/routes, start/stop/enable services, create users, generate keys, write configuration, or download/execute remote scripts.
 
-The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even a dry-run can have version-specific logging side effects. The harness now verifies conservative handling of zero-upgrade, malformed-output, and failed APT simulations. APT simulation is not a substitute for a full security-update audit.
+The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even a dry-run can have version-specific logging side effects. The harness now verifies conservative handling of zero-upgrade, malformed-output, failed, and pending-upgrade APT simulations, plus the 7-day/14-day/stale/clock-skew timestamp classifications. These timestamp thresholds are implementation behavior under test, not recovered approved U1–U4 requirements. APT simulation is not a substitute for a full security-update audit.
 
 ## Known limitations — not production-ready
 
@@ -59,7 +60,7 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 ## Remaining release gates
 
 1. Retrieve the exact approved definitions for Firewall F1–F9 (not present in recovered context; do not infer them). Then complete static review and full port of F1–F16. CI Run #92 covers known F10–F16 states plus ACCEPT/jump-rule hardening; full semantic/packet-path limitations remain.
-2. Recover the exact approved definitions for Updates U1–U5 before claiming full coverage. Current tests cover APT simulation zero-upgrade, malformed-output, failure, and pending-upgrade cases only. Then implement the approved freshness/clock-skew, unattended-policy, package-name, and privilege semantics without compromising read-only guarantees.
+2. Recover the exact approved definitions for Updates U1–U5 before claiming full coverage. Current tests cover APT simulation zero-upgrade, malformed-output, failure, pending-upgrade, and timestamp freshness/clock-skew classification. These do not replace the exact approved U1–U4 definitions. U5 is known: `updates:unattended-policy` may PASS only when unattended-upgrade reports no pending packages and `APT_FRESHNESS_STATUS=fresh`; otherwise it remains SKIPPED. Do not execute unattended-upgrade under the current strict read-only contract. Recover U1–U4, then implement the approved package-name and privilege semantics without compromising read-only guarantees.
 3. Permission fixtures now cover non-root ownership, symlink, and absent optional paths; expand to directory/file-specific ownership and mode edge cases.
 4. Add IPv4/IPv6 route and DNS failure fixtures.
 5. Run the GitHub Actions harness and resolve every failure after each change.
