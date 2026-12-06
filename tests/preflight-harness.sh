@@ -451,7 +451,7 @@ for item in "$STUB"/*; do
   ln -s "$item" "$STUB_NO_IPV6/$name"
 done
 set +e
-STUB_IPV6_ADDR=1 STUB_IPV6_ROUTE=default STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop WOW_AUDIT_ROOT="$FS" PATH="$ROOT_STUB:$STUB_NO_IPV6:"$UTIL" bash "$SCRIPT" --json >"$TMP/ipv6-no-backend.json" 2>"$TMP/ipv6-no-backend.log"
+STUB_IPV6_ADDR=1 STUB_IPV6_ROUTE=default STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop WOW_AUDIT_ROOT="$FS" PATH="$ROOT_STUB:$STUB_NO_IPV6:$UTIL" bash "$SCRIPT" --json >"$TMP/ipv6-no-backend.json" 2>"$TMP/ipv6-no-backend.log"
 IPV6_BACKEND_RC=$?
 set -e
 [[ "$IPV6_BACKEND_RC" -eq 2 ]] || fail "missing IPv6 firewall backend fixture must return development exit 2"
