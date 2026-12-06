@@ -1,0 +1,30 @@
+name: WOW Preflight Static Syntax
+
+on:
+  push:
+    branches:
+      - feature/preflight-foundation-2026-12-06
+    paths:
+      - "scripts/wow-preflight-audit.sh"
+      - ".github/workflows/preflight-static-check.yml"
+  pull_request:
+    paths:
+      - "scripts/wow-preflight-audit.sh"
+      - ".github/workflows/preflight-static-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wow-preflight-static-syntax
+  cancel-in-progress: true
+
+jobs:
+  bash-syntax:
+    name: Bash syntax only (not runtime validation)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check Bash syntax
+        run: bash -n scripts/wow-preflight-audit.sh
