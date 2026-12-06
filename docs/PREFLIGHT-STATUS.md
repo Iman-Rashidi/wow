@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#194 / run ID 47603260848** on commit `254d092282ec7cd962e794e681f8c2a566b39ed5`, using the GitHub-hosted Ubuntu 24.04 runner. The live read-only smoke emitted valid JSON with 31 records and retained `NOT_READY`. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
+Latest verified successful GitHub Actions run: **#197 / run ID 47603365424** on harness commit `bc98506c231e1579a0de50d4bc7cb7a0c3cec6a4`, using the GitHub-hosted Ubuntu 24.04 runner. The human report regression, permissions tests, and 31-record JSON smoke all passed. The live read-only smoke emitted valid JSON with 31 records and retained `NOT_READY`. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -172,3 +172,14 @@ Reviewed the current `scripts/wow-preflight-audit.sh` (448 lines) after the Syst
 - Malformed `stat` output cannot be treated as secure metadata; it produces WARNING.
 - Harness covers wrong object types, malformed stat metadata, non-root ownership, broad key permissions, symlink, absent optional path, and the accepted `sshd_config` mode 0644 case.
 - This closes the selected sensitive-path validation task, not a full filesystem permission audit. Only four sensitive paths are inspected; other files and service-specific ownership requirements remain outside scope.
+
+
+## Human/JSON output and critical-gate continuity — Run #197 (2026-12-06)
+
+- Harness commit: `bc98506c231e1579a0de50d4bc7cb7a0c3cec6a4`.
+- GitHub Actions Run #197 / ID `47603365424`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, offline regression harness, and live read-only runner smoke all passed.
+- Human-mode fixture verifies the report title, the explicit inbound-public-reachability WARNING, the `NOT_READY` development verdict, and 31-record count; it also verifies human mode does not emit JSON to stdout.
+- JSON mode is parsed in CI smoke, checks unique record IDs, and retains `NOT_READY`.
+- Critical-gate continuity fixture verifies independent inventory (including memory) continues after a critical failure.
+- This closes the current JSON/human presentation and independent-inventory regression task. It does not complete Firewall/Updates criteria or VM acceptance.
