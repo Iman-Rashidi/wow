@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#189 / run ID 47603160489** on commit `73af45431c59253a6481691ebf0d247a803552b5`, using the GitHub-hosted Ubuntu 24.04 runner. The live read-only smoke emitted valid JSON with 31 records and retained `NOT_READY`. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
+Latest verified successful GitHub Actions run: **#194 / run ID 47603260848** on commit `254d092282ec7cd962e794e681f8c2a566b39ed5`, using the GitHub-hosted Ubuntu 24.04 runner. The live read-only smoke emitted valid JSON with 31 records and retained `NOT_READY`. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -142,7 +142,7 @@ Hosting acceptance remains a separate gate. No VPS is currently approved or prov
 
 ## Manual read-only source review — 2026-12-06
 
-Reviewed the current `scripts/wow-preflight-audit.sh` (442 lines) after the Systemd and UFW hardening changes.
+Reviewed the current `scripts/wow-preflight-audit.sh` (448 lines) after the Systemd, UFW and network-reporting hardening changes.
 
 - No `source`, `eval`, or `exec` command path was found.
 - No filesystem write redirection, append redirection, `tee`, or direct file mutation command was found in the audit script.
@@ -161,3 +161,14 @@ Reviewed the current `scripts/wow-preflight-audit.sh` (442 lines) after the Syst
 - IPv4 address records explicitly distinguish Linux global scope from public reachability. A fixture with RFC1918 `10.20.30.40/24` remains a global-scope address record but is not represented as public reachability.
 - Existing fixture with absent IPv4 address/default route remains WARNING, not BLOCKED; IPv6-only/NAT-like environments are not automatically rejected.
 - These checks close the documented local inventory/reporting requirement, not real public inbound reachability. External network validation remains a deployment acceptance test.
+
+
+## Sensitive-path type and metadata validation — Run #194 (2026-12-06)
+
+- Code commit: `14579d37915bae37f523e6819deac0602a46060d`; harness commit: `254d092282ec7cd962e794e681f8c2a566b39ed5`.
+- GitHub Actions Run #194 / ID `47603260848`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, offline regression harness, and live read-only runner smoke all passed; JSON smoke emitted 31 unique records and retained `NOT_READY`.
+- Sensitive-path checks now verify expected object type before owner/mode checks: SSH host private keys must be regular files; `/root/.ssh` and `/etc/wireguard` must be directories.
+- Malformed `stat` output cannot be treated as secure metadata; it produces WARNING.
+- Harness covers wrong object types, malformed stat metadata, non-root ownership, broad key permissions, symlink, absent optional path, and the accepted `sshd_config` mode 0644 case.
+- This closes the selected sensitive-path validation task, not a full filesystem permission audit. Only four sensitive paths are inspected; other files and service-specific ownership requirements remain outside scope.
