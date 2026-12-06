@@ -200,8 +200,8 @@ if has nft; then
           in_chain=1; depth=1; has_input=0; policy=""; next
         }
         if (in_chain) {
-          opens=gsub(/\\{/, "{", line)
-          closes=gsub(/\\}/, "}", line)
+          opens=gsub(/[{]/, "{", line)
+          closes=gsub(/[}]/, "}", line)
           if (index(line, "hook input") > 0) has_input=1
           if (index(line, "policy drop") > 0) policy="drop"
           else if (index(line, "policy reject") > 0) policy="reject"
