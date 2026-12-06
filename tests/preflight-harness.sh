@@ -204,7 +204,7 @@ chmod +x "$ROOT_STUB"/*
 
 
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
 ROOT_RC=$?
 set -e
 [[ "$ROOT_RC" -eq 2 ]] || fail "root fixture must return development exit 2, got $ROOT_RC"
