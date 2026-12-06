@@ -197,7 +197,7 @@ if has ufw; then
       fi
       # Default-deny does not neutralize explicit inbound ALLOW/LIMIT rules.
       # Their source, interface, protocol and destination scope are not parsed.
-      if printf '%s\\n' "$UFW_OUT" | grep -Eqi '^[[:space:]]*[^[:space:]].*[[:space:]](ALLOW|LIMIT)[[:space:]]+IN([[:space:]]|$)'; then
+      if printf '%s\n' "$UFW_OUT" | grep -Eqi '^[[:space:]]*[^[:space:]].*[[:space:]](ALLOW|LIMIT)[[:space:]]+IN([[:space:]]|$)'; then
         FW_UNKNOWN_POLICY=true
         FW_DETAILS+=("ufw=active-inbound-allow-rules-not-semantically-reviewed")
       fi
