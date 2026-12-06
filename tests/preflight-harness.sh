@@ -54,14 +54,14 @@ for path do :; done
 case "$path" in
   */etc/ssh/sshd_config) echo '644:0:0' ;;
   */etc/ssh/ssh_host_ed25519_key|*/etc/ssh/ssh_host_rsa_key)
-    if [ "${STUB_BAD_OWNER:-0}" = 1 ]; then echo '600:1000:0'
-    elif [ "${STUB_BAD_PERMS:-0}" = 1 ]; then echo '644:0:0'
-    else echo '600:0:0'; fi ;;
+    if [ "${STUB_BAD_OWNER:-0}" = 1 ]; then echo '600:1000'
+    elif [ "${STUB_BAD_PERMS:-0}" = 1 ]; then echo '644:0'
+    else echo '600:0'; fi ;;
   */root/.ssh|*/etc/wireguard) echo '700:0:0' ;;
   *) echo '600:0:0' ;;
 esac
 EOF
-for util in awk sed grep paste cut tr head find python3; do
+for util in awk sed grep paste cut tr head find python3 bash; do
   target="$(command -v "$util")"
   [ -n "$target" ] || fail "required harness utility unavailable: $util"
   ln -s "$target" "$UTIL/$util"
