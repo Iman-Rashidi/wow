@@ -118,6 +118,10 @@ cat > "$STUB/ufw" <<'EOF'
 if [ "${STUB_UFW_MODE:-deny}" = allow ]; then
   echo 'Status: active'
   echo 'Default: allow (incoming), allow (outgoing), disabled (routed)'
+elif [ "${STUB_UFW_MODE:-deny}" = allow-rule ]; then
+  echo 'Status: active'
+  echo 'Default: deny (incoming), allow (outgoing), disabled (routed)'
+  echo '22/tcp ALLOW IN Anywhere'
 else
   echo 'Status: active'
   echo 'Default: deny (incoming), allow (outgoing), disabled (routed)'
@@ -478,6 +482,21 @@ ids={x["id"]:x for x in d["results"]}
 assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
 assert "ipv6-config-unverified-or-disabled" in ids["fw:effective"]["detail"], ids["fw:effective"]
 print("PASS: UFW default-deny with IPv6 disabled/unverified cannot produce firewall PASS")
+PY
+
+# Explicit UFW inbound ALLOW must override a default-deny summary.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_UFW_MODE=allow-rule STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/ufw-allow-rule.json" 2>"$TMP/ufw-allow-rule.log"
+UFW_ALLOW_RULE_RC=$?
+set -e
+[[ "$UFW_ALLOW_RULE_RC" -eq 2 ]] || fail "UFW inbound ALLOW fixture must retain development exit 2"
+python3 - "$TMP/ufw-allow-rule.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "ufw=active-inbound-allow-rules-not-semantically-reviewed" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: UFW default-deny with explicit inbound ALLOW cannot produce firewall PASS")
 PY
 
 # Active IPv6 with only IPv4 iptables evidence must remain WARNING.
