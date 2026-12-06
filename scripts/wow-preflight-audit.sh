@@ -56,17 +56,24 @@ else record "critical" "BLOCKED" "critical:os" "/etc/os-release missing or unrea
 
 if has systemctl && [[ -d "$(root_path /run/systemd/system)" ]]; then
   SD_OUT="$(systemctl is-system-running 2>&1)"; SD_RC=$?
-  SD_STATE="$(printf '%s\n' "$SD_OUT" | head -n 1 | tr -d '\r' | trim)"
-  case "$SD_STATE" in
-    running) record "critical" "PASS" "critical:systemd" "systemd running (exit=$SD_RC)";;
-    degraded) record "critical" "WARNING" "critical:systemd" "systemd active but degraded (exit=$SD_RC)";;
-    starting|stopping) record "critical" "WARNING" "critical:systemd" "systemd transitional state=$SD_STATE (exit=$SD_RC)";;
-    offline) record "critical" "BLOCKED" "critical:systemd" "systemd reports offline (exit=$SD_RC)";;
-    *) record "critical" "BLOCKED" "critical:systemd" "unknown systemd state=${SD_STATE:-empty} (exit=$SD_RC)";;
-  esac
+  SD_LINE_COUNT="$(printf '%s\n' "$SD_OUT" | awk 'NF {n++} END {print n+0}')"
+  SD_STATE="$(printf '%s\n' "$SD_OUT" | tr -d '\r' | trim)"
+  if [[ "$SD_LINE_COUNT" != 1 || -z "$SD_STATE" ]]; then
+    record "critical" "WARNING" "critical:systemd" "systemctl returned empty or multi-line state output (exit=$SD_RC)"
+  else
+    case "$SD_STATE" in
+      running)
+        if ((SD_RC==0)); then record "critical" "PASS" "critical:systemd" "systemd running (exit=$SD_RC)"
+        else record "critical" "WARNING" "critical:systemd" "systemd said running but exit code was inconsistent (exit=$SD_RC)"; fi
+        ;;
+      degraded) record "critical" "WARNING" "critical:systemd" "systemd active but degraded (exit=$SD_RC)";;
+      starting|stopping|maintenance|initializing) record "critical" "WARNING" "critical:systemd" "systemd transitional/maintenance state=$SD_STATE (exit=$SD_RC)";;
+      offline) record "critical" "BLOCKED" "critical:systemd" "systemd reports offline (exit=$SD_RC)";;
+      *) record "critical" "WARNING" "critical:systemd" "unknown systemd state=$SD_STATE (exit=$SD_RC)";;
+    esac
+  fi
 elif ! has systemctl; then record "critical" "BLOCKED" "critical:systemd" "systemctl unavailable"
 else record "critical" "BLOCKED" "critical:systemd" "systemd runtime directory absent"; fi
-
 ARCH="$(uname -m 2>/dev/null || printf unknown)"
 case "$ARCH" in x86_64|aarch64) record "critical" "PASS" "critical:architecture" "architecture=$ARCH";;
   *) record "critical" "WARNING" "critical:architecture" "unverified architecture=$ARCH";; esac
