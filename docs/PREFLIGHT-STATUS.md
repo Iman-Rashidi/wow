@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#180 / run ID 47602994630** on harness commit `ecb9d366565539d95edd74ba2bafc51631db9934`, using the GitHub-hosted Ubuntu 24.04 runner. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
+Latest verified successful GitHub Actions run: **#189 / run ID 47603160489** on commit `73af45431c59253a6481691ebf0d247a803552b5`, using the GitHub-hosted Ubuntu 24.04 runner. The live read-only smoke emitted valid JSON with 31 records and retained `NOT_READY`. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -150,3 +150,14 @@ Reviewed the current `scripts/wow-preflight-audit.sh` (442 lines) after the Syst
 - The expanded static pattern scanner passed its self-test for route and package mutation commands in Run #174; current harness and read-only runner smoke passed again in Run #180.
 - Scope limitation: this is a source review of the current script, not a proof against side effects in every external utility/version or shell/runtime behavior. `apt-get -s` and bounded HTTPS/DNS probes are still external read-only queries; a dedicated clean Ubuntu 24.04 VM is required before release.
 - No command was executed against the user's phone, local network, VPS, or production host.
+
+
+## IPv4 scope and public inbound reachability — Run #189 (2026-12-06)
+
+- Code commit: `1869bde225e69f0ffd624e802a1348d73020bc44`; harness commit: `4db6d8a37fc955251cd1dda5f86a85c951556796`; final printf normalization commit: `73af45431c59253a6481691ebf0d247a803552b5`.
+- GitHub Actions Run #189 / ID `47603160489`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, offline regression harness, and live read-only runner smoke all passed; JSON smoke contained 31 unique records and retained `NOT_READY`.
+- Network report now always includes `network:public-inbound-reachability` as WARNING: outbound HTTPS and local listeners do not prove inbound public reachability or provider NAT/firewall mapping; an external-host probe is required.
+- IPv4 address records explicitly distinguish Linux global scope from public reachability. A fixture with RFC1918 `10.20.30.40/24` remains a global-scope address record but is not represented as public reachability.
+- Existing fixture with absent IPv4 address/default route remains WARNING, not BLOCKED; IPv6-only/NAT-like environments are not automatically rejected.
+- These checks close the documented local inventory/reporting requirement, not real public inbound reachability. External network validation remains a deployment acceptance test.
