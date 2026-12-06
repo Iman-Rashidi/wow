@@ -72,7 +72,7 @@ case "$ARCH" in x86_64|aarch64) record "critical" "PASS" "critical:architecture"
   *) record "critical" "WARNING" "critical:architecture" "unverified architecture=$ARCH";; esac
 
 BASE_MISSING=()
-for c in awk sed grep df free uname id tr head stat find; do has "$c" || BASE_MISSING+=("$c"); done
+for c in awk sed grep df free uname id tr head stat find paste cut date; do has "$c" || BASE_MISSING+=("$c"); done
 if (("${#BASE_MISSING[@]}" == 0)); then record "critical" "PASS" "critical:utilities" "baseline utilities available"
 else record "critical" "WARNING" "critical:utilities" "missing: ${BASE_MISSING[*]}"; fi
 
@@ -270,16 +270,10 @@ if [[ "$OS_ID" == ubuntu || "$OS_ID" == debian ]]; then
     else record "updates" "WARNING" "updates:apt-simulation" "simulation output not recognized; index=$INDEX_FRESH"; fi
   else record "updates" "SKIPPED" "updates:apt-simulation" "apt-get unavailable; index=$INDEX_FRESH"; fi
 
-  if has unattended-upgrade; then
-    if is_root; then
-      UU_OUT="$(unattended-upgrade --dry-run --debug 2>&1)"; UU_RC=$?
-      if ((UU_RC==0)) && [[ "$INDEX_FRESH" == fresh-estimate ]] && printf '%s' "$UU_OUT" | grep -Eqi 'No packages found that can be upgraded unattended'; then
-        record "updates" "PASS" "updates:unattended-policy" "no packages pending under unattended-upgrade policy; index-freshness=$INDEX_FRESH (estimate only; not a full security audit)"
-      elif ((UU_RC==0)); then record "updates" "WARNING" "updates:unattended-policy" "dry-run completed but no authoritative no-pending result; index=$INDEX_FRESH"
-      else record "updates" "WARNING" "updates:unattended-policy" "unattended-upgrade dry-run returned error; index=$INDEX_FRESH"; fi
-    else record "updates" "SKIPPED" "updates:unattended-policy" "root required for unattended-upgrade dry-run"; fi
-  else record "updates" "SKIPPED" "updates:unattended-policy" "unattended-upgrade unavailable"; fi
-else
+  # Do not invoke unattended-upgrade: even dry-run behavior may write logs
+  # on some package-manager versions. Strict read-only mode reports this gate
+  # as unverified rather than risking a filesystem mutation.
+  record "updates" "SKIPPED" "updates:unattended-policy" "not executed under strict read-only contract; unattended policy remains unverified"
   record "updates" "SKIPPED" "updates:apt-simulation" "APT checks apply only to verified Debian/Ubuntu family"
   record "updates" "SKIPPED" "updates:unattended-policy" "APT checks apply only to verified Debian/Ubuntu family"
 fi
