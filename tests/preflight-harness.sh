@@ -38,8 +38,8 @@ EOF
 cat > "$STUB/ip" <<'EOF'
 #!/bin/sh
 case "$*" in
-  *'-4 addr show scope global'*) echo '2: eth0 inet 192.0.2.10/24 scope global eth0' ;;
-  *'-6 addr show scope global'*) ;;
+  *'-4 -o addr show scope global'*) echo '2: eth0 inet 192.0.2.10/24 scope global eth0' ;;
+  *'-6 -o addr show scope global'*) ;;
   *'-4 route show default'*) echo 'default via 192.0.2.1 dev eth0' ;;
   *'-6 route show default'*) ;;
 esac
