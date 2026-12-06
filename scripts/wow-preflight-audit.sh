@@ -292,14 +292,14 @@ for cmd in iptables ip6tables; do
 done
 
 # Active IPv6 needs explicit IPv6 firewall evidence; IPv4-only evidence is insufficient.
-if [[ -n "\${ADDR6:-}" || "\${ROUTE6:-}" =~ ^default([[:space:]]|$) ]]; then
+if [[ -n "${ADDR6:-}" || "${ROUTE6:-}" =~ ^default([[:space:]]|$) ]]; then
   if [[ "$FW_IPV6_POLICY_CONFIRMED" != true ]]; then
     FW_UNKNOWN_POLICY=true
     FW_DETAILS+=("ipv6=active-but-no-explicit-ipv6-firewall-evidence")
   fi
 fi
 
-FW_SUMMARY="\${FW_DETAILS[*]:-no-firewall-tool-detected}"
+FW_SUMMARY="${FW_DETAILS[*]:-no-firewall-tool-detected}"
 if [[ "$FW_TOOLING" == false ]]; then record "firewall" "WARNING" "fw:effective" "no supported firewall inspection tool found"
 elif [[ "$FW_NEEDS_ROOT" == true && "$FW_RESTRICTIVE" == false && "$FW_RUNNING" == false && "$FW_RULESET" == false ]]; then record "firewall" "SKIPPED" "fw:effective" "all available backend evidence requires root; $FW_SUMMARY"
 elif [[ "$FW_UNKNOWN_STATE" == true ]]; then record "firewall" "WARNING" "fw:effective" "backend state could not be established; $FW_SUMMARY"
