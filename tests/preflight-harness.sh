@@ -631,9 +631,9 @@ assert "needs-root" in ids["fw:effective"]["detail"], ids["fw:effective"]
 print("PASS: restrictive nftables evidence plus unreadable iptables cannot produce firewall PASS")
 PY
 
-# Running firewalld remains unknown-policy until zones are fully parsed.
+# F13: running firewalld with unread zone policy must override restrictive iptables evidence.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_FIREWALLD_MODE=running PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-firewalld.json" 2>"$TMP/fw-firewalld.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop STUB_FIREWALLD_MODE=running PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-firewalld.json" 2>"$TMP/fw-firewalld.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "firewalld fixture must return development exit 2"
@@ -643,7 +643,8 @@ d=json.load(open(sys.argv[1],encoding="utf-8"))
 ids={x["id"]:x for x in d["results"]}
 assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
 assert "firewalld=running-zone-policy-not-fully-parsed" in ids["fw:effective"]["detail"]
-print("PASS: running firewalld without zone parsing cannot produce firewall PASS")
+assert "INPUT-DROP" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: unknown firewalld zone policy overrides restrictive iptables evidence")
 PY
 
 printf 'ALL HARNESS TESTS PASSED\n'
