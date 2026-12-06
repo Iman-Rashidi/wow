@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#106 / run ID 47600225158** for branch commit `836d7e5a9a11e738f8a2b4c25c222c2764a75957` (PR merge-ref SHA `733c11b4507e9ce0d0e1f1be140ede5b4f33a3aa`).
+Latest verified successful GitHub Actions run: **#116 / run ID 47600440598** on code commit `0b3f4f67058be0ea04ae0e939a870bf6f94b9e0d`.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -33,11 +33,13 @@ Latest verified successful GitHub Actions run: **#106 / run ID 47600225158** for
 - Permission regression coverage includes non-root ownership (WARNING), sensitive-path symlink (WARNING), and absent optional SSH host key (SKIPPED).
 - APT regression cases verify zero-upgrade simulation remains WARNING, unrecognized output remains WARNING, failed simulation is SKIPPED, and pending upgrades remain WARNING.
 - Deterministic timestamp fixtures verify the current index-age classification at the 7-day fresh boundary, 14-day aging boundary, stale (>14-day) case, and future timestamp clock-skew case. These test current implementation behavior only; they do not establish or replace the missing approved U1–U4 definitions.
-- Run #106 passed Bash syntax, ShellCheck, and all offline harness fixtures, including all four timestamp cases.
+- Network hardening rejects malformed default-route output instead of treating any non-empty text as a valid route; fixtures cover IPv6 route/address presence, absent IPv4 evidence, and malformed IPv4/IPv6 route output.
+- DNS now requires a syntactically valid IPv4 address from `getent`; a zero exit code with malformed output remains WARNING. Resolver failure and malformed-answer fixtures pass.
+- Run #116 passed Bash syntax, ShellCheck, and all offline harness fixtures.
 - F1–F9 exact original definitions were not present in the recovered project context; do not infer or redefine them. Retrieve the original approved checklist before claiming full F1–F16 completion.
 - Parser remains conservative and incomplete: it does not semantically validate all rule expressions, jumps/gotos, sets, NAT, tables, interfaces, address/port scopes, connection tracking, or packet paths.
 
-Run #106 is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
+Run #116 is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
 ## Strict read-only boundaries
 
 The audit does not install/update packages, modify firewall rules, change DNS/routes, start/stop/enable services, create users, generate keys, write configuration, or download/execute remote scripts.
@@ -49,8 +51,8 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 - Firewall F1–F16 has **not yet been fully ported**. The current nftables parser is a limited text parser. It now refuses a clean PASS when an input chain contains unreviewed ACCEPT/jump/goto/vmap/queue/return verdicts, and iptables/ip6tables INPUT rules cause WARNING until semantically reviewed. It still does not fully evaluate all tables, base chains, jumps, sets, NAT, interface/address/port scopes, connection tracking, flowtables, bridge families, or effective packet paths. firewalld zone policy is not fully parsed. A firewall PASS remains only limited evidence, not proof that every ingress path is secure.
 - Updates U1–U5 has **not yet been fully ported**. Current code estimates package-index freshness and runs an APT simulation. The unattended-upgrade policy is intentionally skipped under the strict read-only contract; package-list policy parsing and all original U1–U5 edge cases still need implementation/review.
 - UDP reachability cannot be proven from local socket inventory; provider-side or remote endpoint testing is still required.
-- DNS resolver success does not prove resistance to DNS interception or client DNS leak protection.
-- IPv6 address/route inventory does not prove tunnel routing or kill-switch behavior.
+- DNS resolver success with a valid IPv4 answer does not prove resistance to DNS interception or client DNS leak protection.
+- IPv6 address/route inventory does not prove tunnel routing or kill-switch behavior. Route parsing currently validates only that output begins with `default`; it does not prove gateway reachability or route policy.
 - HTTPS probe is a bounded outbound check, not a general connectivity or censorship test.
 - SSH checks cover the primary config path only; included files, alternate daemon arguments, authorized_keys, and effective remote exposure need additional review.
 - Permission checks cover selected sensitive paths only; they do not audit every file or service.
@@ -62,7 +64,7 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 1. Retrieve the exact approved definitions for Firewall F1–F9 (not present in recovered context; do not infer them). Then complete static review and full port of F1–F16. CI Run #92 covers known F10–F16 states plus ACCEPT/jump-rule hardening; full semantic/packet-path limitations remain.
 2. Recover the exact approved definitions for Updates U1–U5 before claiming full coverage. Current tests cover APT simulation zero-upgrade, malformed-output, failure, pending-upgrade, and timestamp freshness/clock-skew classification. These do not replace the exact approved U1–U4 definitions. U5 is known: `updates:unattended-policy` may PASS only when unattended-upgrade reports no pending packages and `APT_FRESHNESS_STATUS=fresh`; otherwise it remains SKIPPED. Do not execute unattended-upgrade under the current strict read-only contract. Recover U1–U4, then implement the approved package-name and privilege semantics without compromising read-only guarantees.
 3. Permission fixtures now cover non-root ownership, symlink, and absent optional paths; expand to directory/file-specific ownership and mode edge cases.
-4. Add IPv4/IPv6 route and DNS failure fixtures.
+4. Route and DNS fixtures now cover malformed output, missing IPv4 evidence, IPv6 route/address presence, resolver failure, and malformed DNS answers; extend with additional edge cases only after reviewing their exact acceptance requirements.
 5. Run the GitHub Actions harness and resolve every failure after each change.
 6. Run ShellCheck and a clean Ubuntu 24.04 VM test.
 7. Perform a manual read-only review of the final script and prove no mutating command path exists.
