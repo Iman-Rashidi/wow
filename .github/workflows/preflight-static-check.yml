@@ -23,8 +23,9 @@ concurrency:
 
 jobs:
   preflight:
-    name: Syntax, lint (if available), and isolated harness
-    runs-on: ubuntu-latest
+    name: Ubuntu 24.04 syntax, lint, isolated harness, and read-only smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -41,3 +42,26 @@ jobs:
           fi
       - name: Offline isolated regression harness
         run: bash tests/preflight-harness.sh
+      - name: Live Ubuntu 24.04 read-only runner smoke
+        shell: bash
+        run: |
+          set +e
+          bash scripts/wow-preflight-audit.sh --json >"$RUNNER_TEMP/wow-preflight.json" 2>"$RUNNER_TEMP/wow-preflight.stderr"
+          rc=$?
+          set -e
+          if [[ "$rc" -ne 2 ]]; then
+            echo "Unexpected preflight exit code: $rc"
+            exit 1
+          fi
+          python3 - "$RUNNER_TEMP/wow-preflight.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              data = json.load(handle)
+          assert data.get("version") == "0.2.0-dev", data
+          assert data.get("final_status") == "NOT_READY", data
+          results = data.get("results")
+          assert isinstance(results, list) and results, data
+          ids = [item.get("id") for item in results]
+          assert len(ids) == len(set(ids)), "duplicate result IDs"
+          print(f"PASS: live Ubuntu 24.04 read-only smoke; {len(results)} records; development gate correctly remains NOT_READY")
+          PY
