@@ -201,3 +201,15 @@ Reviewed the current `scripts/wow-preflight-audit.sh` (448 lines) after the Syst
 - Bash syntax, ShellCheck, isolated offline regression harness, non-root read-only smoke, and root-enabled read-only smoke all completed successfully.
 - This confirms the current PR head passes the existing development workflow. It does not close the outstanding Firewall F1–F16 or Updates U1–U5 requirements, does not replace a clean minimal-image VM acceptance, and is not VPS readiness evidence.
 - PR #1 remains Draft/Open/Unmerged. `main`, user devices, home network, and VPS infrastructure remain untouched.
+
+## F16 precedence regression fix — Run #207 (2026-12-06)
+
+- Logic fix commit: `4fea89c6ac4f04946f052e2d993fb7c9df3d0e43`.
+- Regression harness commit: `aaecdcb189d0da0777cba1e1dea06990957be0dc`.
+- GitHub Actions Run #207 / ID `47603994726`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, isolated offline regression harness, non-root read-only smoke, and root-enabled read-only smoke all passed.
+- Finding: the aggregate firewall decision previously evaluated the pure root-limited SKIPPED case before considering unknown backend state. A backend inspection error could therefore be hidden by a different backend requiring root.
+- Fix: SKIPPED now applies only when root-limited evidence is the sole unresolved condition; any unknown state, unknown policy, or conflict takes precedence and yields WARNING.
+- New F16 fixture: firewalld state query returns an unexpected error while nftables and iptables are permission-limited and UFW is inactive. Expected aggregate status is WARNING; the regression passed.
+- Scope remains conservative: this corrects verdict precedence only. It does not complete nftables/firewalld semantic analysis, recover F1–F9 or U1–U4, or establish clean VM/VPS readiness.
+- PR #1 remains Draft/Open/Unmerged; main and all external hosts/networks remain untouched.
