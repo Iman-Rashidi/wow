@@ -46,10 +46,12 @@ esac
 EOF
 cat > "$STUB/getent" <<'EOF'
 #!/bin/sh
+[ "${STUB_DNS_FAIL:-0}" = 1 ] && exit 2
 echo '93.184.216.34 STREAM example.com'
 EOF
 cat > "$STUB/curl" <<'EOF'
 #!/bin/sh
+[ "${STUB_HTTPS_FAIL:-0}" = 1 ] && exit 22
 exit 0
 EOF
 cat > "$STUB/ss" <<'EOF'
@@ -58,11 +60,13 @@ case "$*" in *-ltn*) echo 'LISTEN 0 128 0.0.0.0:22 0.0.0.0:*' ;; *-lun*) ;; esac
 EOF
 cat > "$STUB/ufw" <<'EOF'
 #!/bin/sh
-cat <<'OUT'
-Status: active
-Logging: on (low)
-Default: deny (incoming), allow (outgoing), disabled (routed)
-OUT
+if [ "${STUB_UFW_MODE:-deny}" = allow ]; then
+  echo 'Status: active'
+  echo 'Default: allow (incoming), allow (outgoing), disabled (routed)'
+else
+  echo 'Status: active'
+  echo 'Default: deny (incoming), allow (outgoing), disabled (routed)'
+fi
 EOF
 cat > "$STUB/firewall-cmd" <<'EOF'
 #!/bin/sh
@@ -97,7 +101,7 @@ EOF
 done
 cat > "$STUB/apt-get" <<'EOF'
 #!/bin/sh
-echo '0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'
+echo "${STUB_APT_LINE:-0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.}"
 exit 0
 EOF
 cat > "$STUB/sshd" <<'EOF'
@@ -151,7 +155,8 @@ cat > "$ROOT_STUB/stat" <<'EOF'
 for path do :; done
 case "$path" in
   */etc/ssh/sshd_config) echo '644:0:0' ;;
-  */etc/ssh/ssh_host_ed25519_key|*/etc/ssh/ssh_host_rsa_key) echo '600:0' ;;
+  */etc/ssh/ssh_host_ed25519_key|*/etc/ssh/ssh_host_rsa_key)
+    if [ "${STUB_BAD_PERMS:-0}" = 1 ]; then echo '644:0'; else echo '600:0'; fi ;;
   */root/.ssh|*/etc/wireguard) echo '700:0' ;;
   *) exec /usr/bin/stat "$@" ;;
 esac
@@ -174,6 +179,23 @@ assert ids["ssh:config-permissions"]["status"]=="PASS", ids["ssh:config-permissi
 for key in ("permissions:ssh-host-private-key","permissions:ssh-host-private-key-rsa","permissions:root-ssh-directory","permissions:wireguard-directory"):
     assert ids[key]["status"]=="PASS", ids[key]
 print("PASS: root-mode systemd, nftables DROP parsing, SSH 0644 acceptance, protected-path permissions")
+PY
+
+# Adverse fixtures: permissive UFW policy, pending upgrades, DNS failure, and broad key mode.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_UFW_MODE=allow STUB_APT_LINE='2 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.' STUB_DNS_FAIL=1 STUB_BAD_PERMS=1 PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/adverse.json" 2>"$TMP/adverse.log"
+ADVERSE_RC=$?
+set -e
+[[ "$ADVERSE_RC" -eq 2 ]] || fail "adverse fixture must return development exit 2, got $ADVERSE_RC"
+python3 - "$TMP/adverse.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert ids["updates:apt-simulation"]["status"]=="WARNING", ids["updates:apt-simulation"]
+assert ids["network:dns"]["status"]=="WARNING", ids["network:dns"]
+assert ids["permissions:ssh-host-private-key"]["status"]=="WARNING", ids["permissions:ssh-host-private-key"]
+print("PASS: permissive firewall conflict, pending updates, DNS failure, and insecure key-mode fixtures")
 PY
 
 printf 'ALL HARNESS TESTS PASSED\n'
