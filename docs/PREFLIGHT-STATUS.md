@@ -23,12 +23,12 @@
 
 ## Validation evidence
 
-Latest successful GitHub Actions run: **#32 / run ID 47597414379**.
+Latest successful GitHub Actions run: **#59 / run ID 47598042898**.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
 - Isolated harness: PASS.
-- Covered cases: Systemd degraded and running; critical gate continuation; IPv4 fixture detection; firewall needs-root aggregation; restrictive nftables DROP evidence; permissive UFW conflict; APT pending-upgrade simulation; DNS failure; SSH config mode 0644 acceptance; protected-path restrictive and insecure modes; JSON output; static mutation-pattern scan.
+- Covered cases: Systemd degraded and running; critical gate continuation; IPv4 fixture detection; firewall needs-root aggregation; restrictive nftables DROP evidence; nftables parsed-partially and parse-failed states; permissive UFW conflict; APT pending-upgrade simulation; DNS failure; SSH config mode 0644 acceptance; protected-path restrictive and insecure modes; JSON output; static mutation-pattern scan.
 - Harness output ended with `ALL HARNESS TESTS PASSED`.
 
 This is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on the user's VPS.
