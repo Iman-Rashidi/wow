@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#165 / run ID 47602319363** on commit `73046f7d4f572a73a1e531791a55d8d3fcc0e445`, using the GitHub-hosted Ubuntu 24.04 runner. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
+Latest verified successful GitHub Actions run: **#180 / run ID 47602994630** on harness commit `ecb9d366565539d95edd74ba2bafc51631db9934`, using the GitHub-hosted Ubuntu 24.04 runner. The same branch also passed the UFW inbound-ALLOW fail-closed regression in Run #177 / ID `47602895411`. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -138,3 +138,15 @@ Hosting acceptance remains a separate gate. No VPS is currently approved or prov
 - The Systemd state matrix now explicitly covers `degraded`, `starting`, `stopping`, `initializing`, `maintenance`, `unknown`, `offline`, multi-line output, and a `running` token with a non-zero exit code. The missing-runtime-directory test also remains in place.
 - Expected classifications: `offline` and missing runtime are BLOCKED; all non-healthy/ambiguous states are WARNING; only `running` with exit code zero can be PASS.
 - This closes the Systemd state-classification regression task in the development harness, not the overall Preflight release gate.
+
+
+## Manual read-only source review — 2026-12-06
+
+Reviewed the current `scripts/wow-preflight-audit.sh` (442 lines) after the Systemd and UFW hardening changes.
+
+- No `source`, `eval`, or `exec` command path was found.
+- No filesystem write redirection, append redirection, `tee`, or direct file mutation command was found in the audit script.
+- External commands used are inventory/read probes: `systemctl is-system-running/list-units`, `ip` address/route show, `getent`, bounded `curl` output to `/dev/null`, `ss`, `ufw status`, `firewall-cmd --state`, `nft list ruleset`, `iptables -S`, `sshd -t`, `apt-get -s`, `stat`, `find -printf`, `df`, `free`, `uname`, `id`, and `date`.
+- The expanded static pattern scanner passed its self-test for route and package mutation commands in Run #174; current harness and read-only runner smoke passed again in Run #180.
+- Scope limitation: this is a source review of the current script, not a proof against side effects in every external utility/version or shell/runtime behavior. `apt-get -s` and bounded HTTPS/DNS probes are still external read-only queries; a dedicated clean Ubuntu 24.04 VM is required before release.
+- No command was executed against the user's phone, local network, VPS, or production host.
