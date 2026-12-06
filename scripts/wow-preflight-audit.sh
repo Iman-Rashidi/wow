@@ -138,8 +138,18 @@ else
 fi
 
 if has getent; then
-  if getent ahostsv4 example.com >/dev/null 2>&1; then record "network" "PASS" "network:dns" "system resolver returned an IPv4 answer for example.com"
-  else record "network" "WARNING" "network:dns" "system resolver lookup failed"; fi
+  DNS_OUT="$(getent ahostsv4 example.com 2>/dev/null)"; DNS_RC=$?
+  DNS_IPV4="$(printf '%s\n' "$DNS_OUT" | awk '
+    NF {
+      n=split($1, octets, ".")
+      if (n==4 && octets[1] ~ /^[0-9]+$/ && octets[2] ~ /^[0-9]+$/ && octets[3] ~ /^[0-9]+$/ && octets[4] ~ /^[0-9]+$/ &&
+          octets[1]>=0 && octets[1]<=255 && octets[2]>=0 && octets[2]<=255 && octets[3]>=0 && octets[3]<=255 && octets[4]>=0 && octets[4]<=255) {
+        print $1; exit
+      }
+    }')"
+  if ((DNS_RC==0)) && [[ -n "$DNS_IPV4" ]]; then record "network" "PASS" "network:dns" "system resolver returned an IPv4 answer for example.com"
+  elif ((DNS_RC!=0)); then record "network" "WARNING" "network:dns" "system resolver lookup failed"
+  else record "network" "WARNING" "network:dns" "resolver returned no recognizable IPv4 address"; fi
 else record "network" "SKIPPED" "network:dns" "getent unavailable"; fi
 
 if has curl; then
