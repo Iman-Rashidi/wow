@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Offline, isolated regression harness for WOW Preflight.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT="$ROOT/scripts/wow-preflight-audit.sh"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+STUB="$TMP/bin"
+FS="$TMP/rootfs"
+mkdir -p "$STUB" "$FS/etc/ssh" "$FS/proc" "$FS/run/systemd/system" "$FS/var/lib/apt/lists"
+cat > "$FS/etc/os-release" <<'EOF'
+ID=ubuntu
+VERSION_ID="24.04"
+EOF
+cat > "$FS/proc/meminfo" <<'EOF'
+MemTotal:       2097152 kB
+MemAvailable:   1048576 kB
+EOF
+touch "$FS/etc/ssh/sshd_config"
+
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$*"; }
+
+bash -n "$SCRIPT" || fail "bash -n"
+pass "bash syntax"
+
+cat > "$STUB/systemctl" <<'EOF'
+#!/bin/sh
+case "$1" in
+  is-system-running)
+    printf '%s\n' "${STUB_SYSTEMD_STATE:-running}"
+    [ "${STUB_SYSTEMD_STATE:-running}" = degraded ] && exit 1
+    exit 0 ;;
+  list-units) printf 'ssh.service loaded active running OpenSSH\n'; exit 0 ;;
+  *) exit 0 ;;
+esac
+EOF
+cat > "$STUB/ip" <<'EOF'
+#!/bin/sh
+case "$*" in
+  *'addr show scope global'*'-4'*) echo '2: eth0 inet 192.0.2.10/24 scope global eth0' ;;
+  *'addr show scope global'*'-6'*) ;;
+  *'-4 route show default'*) echo 'default via 192.0.2.1 dev eth0' ;;
+  *'-6 route show default'*) ;;
+esac
+EOF
+cat > "$STUB/getent" <<'EOF'
+#!/bin/sh
+echo '93.184.216.34 STREAM example.com'
+EOF
+cat > "$STUB/curl" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat > "$STUB/ss" <<'EOF'
+#!/bin/sh
+case "$*" in *-ltn*) echo 'LISTEN 0 128 0.0.0.0:22 0.0.0.0:*' ;; *-lun*) ;; esac
+EOF
+cat > "$STUB/ufw" <<'EOF'
+#!/bin/sh
+cat <<'OUT'
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+OUT
+EOF
+cat > "$STUB/firewall-cmd" <<'EOF'
+#!/bin/sh
+echo 'not running' >&2
+exit 1
+EOF
+cat > "$STUB/nft" <<'EOF'
+#!/bin/sh
+echo 'Operation not permitted' >&2
+exit 1
+EOF
+for cmd in iptables ip6tables; do
+cat > "$STUB/$cmd" <<'EOF'
+#!/bin/sh
+echo 'Permission denied (you must be root)' >&2
+exit 1
+EOF
+done
+cat > "$STUB/apt-get" <<'EOF'
+#!/bin/sh
+echo '0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'
+exit 0
+EOF
+cat > "$STUB/sshd" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+chmod +x "$STUB"/*
+
+# All runs occur against a temporary fixture root and command stubs.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=degraded PATH="$STUB:$PATH" "$SCRIPT" --json >"$TMP/out.json" 2>"$TMP/out.log"
+RC=$?
+set -e
+[[ "$RC" -eq 2 ]] || fail "development build must return exit 2, got $RC"
+python3 - "$TMP/out.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+assert d["final_status"]=="NOT_READY", d
+ids={x["id"]:x for x in d["results"]}
+assert ids["critical:systemd"]["status"]=="WARNING", ids["critical:systemd"]
+assert "degraded" in ids["critical:systemd"]["detail"]
+assert "system:memory" in ids
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert ids["updates:unattended-policy"]["status"]=="SKIPPED"
+print("PASS: JSON schema, Systemd degraded state, independent inventory, firewall needs-root aggregation, updates read-only gate")
+PY
+
+# Critical failures must not abort independent inventory.
+grep -q 'critical:root' "$TMP/out.log" || fail "root gate record missing"
+grep -q 'system:memory' "$TMP/out.log" || fail "memory inventory did not continue after critical gate"
+pass "critical gate does not abort independent checks"
+
+# Ensure the script contains no known mutating command invocations.
+if grep -nE '(^|[;&|[:space:]])(apt-get|apt|systemctl)[[:space:]]+(install|update|upgrade|start|stop|restart|enable|disable)([[:space:]]|$)|(^|[;&|[:space:]])(ufw|nft|iptables|ip6tables)[[:space:]]+(allow|deny|delete|flush|add|insert|replace)([[:space:]]|$)|curl[^\n]*\|[[:space:]]*(sh|bash)' "$SCRIPT"; then
+  fail "potential mutating command pattern found"
+fi
+pass "static mutation-pattern scan"
+
+printf 'ALL HARNESS TESTS PASSED\n'
