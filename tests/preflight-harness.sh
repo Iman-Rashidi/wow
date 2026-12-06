@@ -78,7 +78,7 @@ cat > "$STUB/ip" <<'EOF'
 #!/bin/sh
 case "$*" in
   *'-4 -o addr show scope global'*)
-    [ "${STUB_IPV4_ADDR:-1}" = 0 ] || echo '2: eth0 inet 192.0.2.10/24 scope global eth0' ;;
+    [ "${STUB_IPV4_ADDR:-1}" = 0 ] || echo "2: eth0 inet \${STUB_IPV4_VALUE:-192.0.2.10}/24 scope global eth0" ;;
   *'-6 -o addr show scope global'*)
     [ "${STUB_IPV6_ADDR:-0}" = 1 ] && echo '3: eth0 inet6 2001:db8::10/64 scope global' ;;
   *'-4 route show default'*)
@@ -254,6 +254,10 @@ ids={x["id"]:x for x in d["results"]}
 assert ids["critical:systemd"]["status"]=="WARNING", ids["critical:systemd"]
 assert "degraded" in ids["critical:systemd"]["detail"]
 assert ids["network:ipv4-address"]["status"]=="PASS", ids["network:ipv4-address"]
+assert "global-scope IPv4" in ids["network:ipv4-address"]["detail"]
+assert "reachability not proven" in ids["network:ipv4-address"]["detail"]
+assert ids["network:public-inbound-reachability"]["status"]=="WARNING"
+assert "external host" in ids["network:public-inbound-reachability"]["detail"]
 assert "system:memory" in ids
 assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
 assert ids["updates:unattended-policy"]["status"]=="SKIPPED"
@@ -293,6 +297,23 @@ d=json.load(open(sys.argv[1],encoding="utf-8"))
 ids={x["id"]:x for x in d["results"]}
 assert ids["critical:systemd"]["status"]=="BLOCKED", ids["critical:systemd"]
 print("PASS: missing systemd runtime directory is BLOCKED")
+PY
+
+# A private RFC1918 address with global scope is not proof of public reachability.
+set +e
+STUB_IPV4_VALUE=10.20.30.40 STUB_SYSTEMD_STATE=running WOW_AUDIT_ROOT="$FS" PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/ipv4-private-scope.json" 2>"$TMP/ipv4-private-scope.log"
+IPV4_PRIVATE_RC=$?
+set -e
+[[ "$IPV4_PRIVATE_RC" -eq 2 ]] || fail "private global-scope IPv4 fixture must retain development exit 2"
+python3 - "$TMP/ipv4-private-scope.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+detail=ids["network:ipv4-address"]["detail"]
+assert ids["network:ipv4-address"]["status"]=="PASS", ids["network:ipv4-address"]
+assert "10.20.30.40/24" in detail and "reachability not proven" in detail, detail
+assert "public IPv4" not in detail, detail
+print("PASS: private global-scope IPv4 is not represented as public reachability")
 PY
 
 # Critical failures must not abort independent inventory.
