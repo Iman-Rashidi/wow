@@ -23,18 +23,18 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#88 / run ID 47599427805** on commit `e4c38ad96eee2af9ff834c3fda6f4c928b05bd68`.
+Latest verified successful GitHub Actions run: **#92 / run ID 47599591987** on commit `98de8b776ab2babe2c1e69d7e118da77ff7302d7`.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
 - Offline harness: PASS; output ended with `ALL HARNESS TESTS PASSED`.
-- Existing cases still pass: Systemd states, critical-gate continuation, root-limited firewall visibility, restrictive nftables policy evidence, partial/failed parser states, multi-input chains, firewalld unknown zone policy, UFW conflict, APT simulation, DNS failure, permissions, JSON output, and static mutation-pattern scan.
-- New regression cases: an nftables input chain with default DROP plus an `accept` verdict is classified as partially understood; iptables default DROP plus any `-A INPUT` rule is not treated as proven restrictive. Both cases correctly prevent firewall PASS.
-- The parser remains intentionally conservative. It does not semantically validate all rule expressions, jumps/gotos, sets, NAT, tables, interfaces, address/port scopes, or packet paths. A restrictive default policy is evidence, not proof of a secure effective firewall.
+- Existing cases still pass: Systemd states, critical-gate continuation, root-limited firewall visibility, restrictive nftables policy evidence, partial/failed parser states, multiple input chains, firewalld unknown zone policy, UFW conflict, APT simulation, DNS failure, permissions, JSON output, and static mutation-pattern scan.
+- Added regression coverage for known firewall requirements: F10 iptables INPUT ACCEPT conflict; F11 nftables ruleset without an input hook; F14 unknown backend state taking priority over restrictive evidence; F15 parser partial/failed states; F16 unreadable backend preventing PASS when restrictive evidence exists elsewhere. Existing tests also cover F12 multiple nftables input chains/mixed policies and F13 firewalld running with unknown zone policy.
+- Additional hardening tests verify nftables ACCEPT verdicts and iptables DROP with unreviewed INPUT rules cannot produce a clean PASS.
+- F1–F9 exact original definitions were not present in the recovered project context; do not infer or redefine them. Retrieve the original approved checklist before claiming full F1–F16 completion.
+- The parser remains intentionally conservative and incomplete. It does not semantically validate all rule expressions, jumps/gotos, sets, NAT, tables, interfaces, address/port scopes, or packet paths.
 
-Runs #82 and #86 failed during intermediate parser edits (including a shell-quoting regression); Run #88 is the first verified successful run after the latest firewall changes.
-
-This is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on the user's VPS.
+Run #92 is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on the user's VPS.
 ## Strict read-only boundaries
 
 The audit does not install/update packages, modify firewall rules, change DNS/routes, start/stop/enable services, create users, generate keys, write configuration, or download/execute remote scripts.
@@ -56,7 +56,7 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 
 ## Remaining release gates
 
-1. Complete static review and full port of Firewall F1–F16. CI Run #88 adds regression coverage for nftables ACCEPT verdicts and iptables DROP with unreviewed INPUT rules; remaining backend conflict cases and full semantic/packet-path limitations still need review.
+1. Retrieve the exact approved definitions for Firewall F1–F9 (not present in recovered context; do not infer them). Then complete static review and full port of F1–F16. CI Run #92 covers known F10–F16 states plus ACCEPT/jump-rule hardening; full semantic/packet-path limitations remain.
 2. Port Updates U1–U5 completely, preserving freshness/clock-skew handling, unattended-policy semantics, package-name validation, and non-root APT simulation behavior without compromising read-only guarantees.
 3. Expand permissions fixtures for ownership, mode, symlink, and absent-path cases.
 4. Add IPv4/IPv6 route and DNS failure fixtures.
