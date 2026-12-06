@@ -116,3 +116,15 @@ Hosting acceptance remains a separate gate. No VPS is currently approved or prov
 - The scanner self-test injects representative `ip route add` and `apt-get install` commands into a temporary fixture and verifies that both are detected.
 - This is a conservative pattern scan, not a formal proof that arbitrary shell code is side-effect-free. Manual source review and VM validation remain release gates.
 - PR #1 remains Draft/Open/Unmerged; main and host/network configuration remain unchanged.
+
+
+## UFW inbound-rule false-PASS guard — Run #177 (2026-12-06)
+
+- Code commit: `1e0083189f7370cd4d7c16f1bcedd5195593feb8`; harness commit: `64a1fc803bead06b475696df3ac2b9df4702b57c`.
+- GitHub Actions Run #177 / ID `47602895411`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, offline regression harness, and live read-only runner smoke all passed.
+- Finding: UFW's default incoming-deny policy alone is insufficient to infer restrictive effective policy when explicit inbound `ALLOW` or `LIMIT` rules exist.
+- Change: the audit now marks active UFW inbound ALLOW/LIMIT rules as `FW_UNKNOWN_POLICY` with detail `ufw=active-inbound-allow-rules-not-semantically-reviewed`; the aggregate firewall verdict remains WARNING rather than PASS.
+- Regression fixture: active UFW, default incoming deny, IPv6 enabled, explicit `22/tcp ALLOW IN Anywhere`, plus restrictive iptables evidence and nft permission-limited evidence. Expected aggregate result: WARNING.
+- This guard does not parse UFW rule source/interface/protocol/destination scopes; it deliberately fails closed. Full firewall semantic analysis remains incomplete.
+- PR #1 remains Draft/Open/Unmerged; main and host/network configuration remain unchanged.
