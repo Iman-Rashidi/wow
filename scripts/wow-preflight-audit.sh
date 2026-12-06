@@ -401,10 +401,15 @@ fi
 # 7. Sensitive path permissions. No file contents or key material are read.
 section "7. Permissions"
 check_sensitive_path() {
-  local path="$1" expected="$2" label="$3" meta mode uid
+  local path="$1" expected="$2" label="$3" expected_type="$4" meta mode uid
   local full; full="$(root_path "$path")"
   if [[ ! -e "$full" && ! -L "$full" ]]; then record "permissions" "SKIPPED" "$label" "path absent: $path"; return; fi
   if [[ -L "$full" ]]; then record "permissions" "WARNING" "$label" "sensitive path is a symlink: $path"; return; fi
+  case "$expected_type" in
+    file) [[ -f "$full" ]] || { record "permissions" "WARNING" "$label" "sensitive path is not a regular file: $path"; return; } ;;
+    directory) [[ -d "$full" ]] || { record "permissions" "WARNING" "$label" "sensitive path is not a directory: $path"; return; } ;;
+    *) record "permissions" "WARNING" "$label" "internal audit type is unknown for $path"; return ;;
+  esac
   if ! has stat; then record "permissions" "SKIPPED" "$label" "stat unavailable"; return; fi
   meta="$(stat -c '%a:%u' "$full" 2>/dev/null || true)"
   mode="${meta%%:*}"; uid="${meta##*:}"
@@ -413,10 +418,10 @@ check_sensitive_path() {
   else record "permissions" "PASS" "$label" "root-owned and restrictive mode=$mode"; fi
 }
 if is_root; then
-  check_sensitive_path /etc/ssh/ssh_host_ed25519_key 0077 "permissions:ssh-host-private-key"
-  check_sensitive_path /etc/ssh/ssh_host_rsa_key 0077 "permissions:ssh-host-private-key-rsa"
-  check_sensitive_path /root/.ssh 0077 "permissions:root-ssh-directory"
-  check_sensitive_path /etc/wireguard 0077 "permissions:wireguard-directory"
+  check_sensitive_path /etc/ssh/ssh_host_ed25519_key 0077 "permissions:ssh-host-private-key" file
+  check_sensitive_path /etc/ssh/ssh_host_rsa_key 0077 "permissions:ssh-host-private-key-rsa" file
+  check_sensitive_path /root/.ssh 0077 "permissions:root-ssh-directory" directory
+  check_sensitive_path /etc/wireguard 0077 "permissions:wireguard-directory" directory
 else
   for label in ssh-host-private-key ssh-host-private-key-rsa root-ssh-directory wireguard-directory; do record "permissions" "SKIPPED" "permissions:$label" "root required to validate protected path ownership and modes"; done
 fi
