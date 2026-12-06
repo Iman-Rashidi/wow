@@ -48,7 +48,7 @@ cat > "$STUB/free" <<'EOF'
 #!/bin/sh
 printf '%s\n' '               total        used        free      shared  buff/cache   available' 'Mem: 1000000 1000 999000 0 0 999000' 'Swap: 0 0 0'
 EOF
-for util in awk sed grep paste cut tr head find python3 bash; do
+for util in awk sed grep paste cut tr head find cat python3 bash; do
   target="$(command -v "$util")"
   [ -n "$target" ] || fail "required harness utility unavailable: $util"
   ln -s "$target" "$UTIL/$util"
