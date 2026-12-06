@@ -47,6 +47,31 @@ This is a future option, not a Phase 1 requirement. It requires two independentl
 - AmneziaWG UDP port and obfuscation parameters remain unselected until hosting and client compatibility are verified.
 - No listening port is opened before the host, firewall, and deployment plan are approved.
 
+
+## 4A. Android client — no-root requirement and system kill switch
+
+The Android client MUST work on a stock, non-rooted Android device. Root access on the phone is neither required nor an accepted deployment prerequisite.
+
+- Use a maintained Android VPN client that implements Android's `VpnService` API (for example, Hiddify for supported Xray profiles or an Amnezia/WireGuard-compatible client for supported tunnel profiles).
+- The user grants the normal Android VPN connection permission through the system prompt. This is not root access.
+- Enable Android **Always-on VPN** for the selected client.
+- Enable **Block connections without VPN** where the Android/One UI version exposes this option. This OS-level lockdown is the primary client kill switch; do not rely solely on an app-level toggle.
+- Configure a full-device tunnel. Split tunneling is disabled by default for the initial acceptance test.
+- DNS must use the approved tunnel resolver. IPv6 must either traverse the tunnel correctly or be deliberately blocked without creating a direct-network bypass.
+- If the VPN app is force-stopped, crashes, loses its server, or the tunnel is interrupted, verify that ordinary internet traffic remains blocked. Do not assume this from the setting alone.
+- Verify that local-network access, captive portals, emergency connectivity, and Android system behavior are understood before enabling lockdown for everyday use. The user may need to disable lockdown temporarily to recover connectivity if the VPN profile is broken.
+- Android menus vary by OS and One UI release; document the exact path only after checking the device's current version.
+
+Initial Android acceptance tests:
+1. With the tunnel connected, public IPv4 must show the VPS egress IP, not the home ISP IP.
+2. DNS queries must use the approved resolver and must not escape through the local network.
+3. IPv6 must not expose the local ISP route or address.
+4. Disable the VPS tunnel while keeping the phone's Wi-Fi/mobile data enabled: public internet access must fail closed.
+5. Force-stop the VPN client and repeat the fail-closed test.
+6. Reboot the phone and verify Always-on VPN/lockdown behavior before considering the client accepted.
+
+This design uses Android's supported VPN framework and OS lockdown; it does not require rooting, bootloader unlocking, custom firmware, or privileged shell access.
+
 ## 5. Hosting acceptance gates
 A candidate host must be checked for:
 - Actual total cost of EUR 0, including mandatory verification and possible temporary card authorization.
