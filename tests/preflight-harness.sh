@@ -163,7 +163,11 @@ EOF
 done
 cat > "$STUB/apt-get" <<'EOF'
 #!/bin/sh
-echo "${STUB_APT_LINE:-0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.}"
+if [ "${STUB_APT_FAIL:-0}" = 1 ]; then
+  echo 'E: simulated apt failure' >&2
+  exit 100
+fi
+printf '%s\n' "${STUB_APT_LINE:-0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.}"
 exit 0
 EOF
 cat > "$STUB/sshd" <<'EOF'
@@ -202,6 +206,52 @@ if grep -nE '(^|[;&|[:space:]])(apt-get|apt|systemctl)[[:space:]]+(install|updat
   fail "potential mutating command pattern found"
 fi
 pass "static mutation-pattern scan"
+
+# Updates gate: a clean-looking simulation is still not a security PASS.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_APT_LINE='0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.' PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/apt-none.json" 2>"$TMP/apt-none.log"
+APT_NONE_RC=$?
+set -e
+[[ "$APT_NONE_RC" -eq 2 ]] || fail "no-upgrade APT fixture must retain development exit 2"
+python3 - "$TMP/apt-none.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["updates:apt-simulation"]["status"]=="WARNING", ids["updates:apt-simulation"]
+assert "not a full security audit" in ids["updates:apt-simulation"]["detail"], ids["updates:apt-simulation"]
+assert "index=unknown" in ids["updates:apt-simulation"]["detail"], ids["updates:apt-simulation"]
+print("PASS: zero-upgrade simulation does not claim a security PASS")
+PY
+
+# Unrecognized apt output must remain WARNING, not be interpreted as zero updates.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_APT_LINE='simulation output format changed' PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/apt-unknown.json" 2>"$TMP/apt-unknown.log"
+APT_UNKNOWN_RC=$?
+set -e
+[[ "$APT_UNKNOWN_RC" -eq 2 ]] || fail "unrecognized APT output fixture must retain development exit 2"
+python3 - "$TMP/apt-unknown.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["updates:apt-simulation"]["status"]=="WARNING", ids["updates:apt-simulation"]
+assert "output not recognized" in ids["updates:apt-simulation"]["detail"], ids["updates:apt-simulation"]
+print("PASS: unrecognized APT simulation output remains WARNING")
+PY
+
+# Failed apt simulation is SKIPPED and cannot be mistaken for a clean result.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_APT_FAIL=1 PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/apt-failed.json" 2>"$TMP/apt-failed.log"
+APT_FAIL_RC=$?
+set -e
+[[ "$APT_FAIL_RC" -eq 2 ]] || fail "failed APT simulation fixture must retain development exit 2"
+python3 - "$TMP/apt-failed.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["updates:apt-simulation"]["status"]=="SKIPPED", ids["updates:apt-simulation"]
+assert "simulation failed" in ids["updates:apt-simulation"]["detail"], ids["updates:apt-simulation"]
+print("PASS: failed APT simulation is SKIPPED")
+PY
 
 # Root-mode fixture: fake effective UID and stat metadata only inside this test.
 ROOT_STUB="$TMP/root-bin"
