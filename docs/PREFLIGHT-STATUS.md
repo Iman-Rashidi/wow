@@ -128,3 +128,13 @@ Hosting acceptance remains a separate gate. No VPS is currently approved or prov
 - Regression fixture: active UFW, default incoming deny, IPv6 enabled, explicit `22/tcp ALLOW IN Anywhere`, plus restrictive iptables evidence and nft permission-limited evidence. Expected aggregate result: WARNING.
 - This guard does not parse UFW rule source/interface/protocol/destination scopes; it deliberately fails closed. Full firewall semantic analysis remains incomplete.
 - PR #1 remains Draft/Open/Unmerged; main and host/network configuration remain unchanged.
+
+
+## Complete Systemd state matrix — Run #180 (2026-12-06)
+
+- Harness commit: `ecb9d366565539d95edd74ba2bafc51631db9934`.
+- GitHub Actions Run #180 / ID `47602994630`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, offline regression harness, and live read-only runner smoke all passed.
+- The Systemd state matrix now explicitly covers `degraded`, `starting`, `stopping`, `initializing`, `maintenance`, `unknown`, `offline`, multi-line output, and a `running` token with a non-zero exit code. The missing-runtime-directory test also remains in place.
+- Expected classifications: `offline` and missing runtime are BLOCKED; all non-healthy/ambiguous states are WARNING; only `running` with exit code zero can be PASS.
+- This closes the Systemd state-classification regression task in the development harness, not the overall Preflight release gate.
