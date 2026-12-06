@@ -264,6 +264,19 @@ assert ids["updates:unattended-policy"]["status"]=="SKIPPED"
 print("PASS: JSON schema, Systemd degraded state, independent inventory, firewall needs-root aggregation, updates read-only gate")
 PY
 
+# Human mode must render a readable report and keep JSON stdout separate.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$UTIL" bash "$SCRIPT" --human >"$TMP/human.stdout" 2>"$TMP/human.stderr"
+HUMAN_RC=$?
+set -e
+[[ "$HUMAN_RC" -eq 2 ]] || fail "human mode must retain development exit 2"
+[[ ! -s "$TMP/human.stdout" ]] || fail "human mode unexpectedly wrote structured output to stdout"
+grep -q 'WOW Preflight Audit 0.2.0-dev' "$TMP/human.stderr" || fail "human report title missing"
+grep -q 'network:public-inbound-reachability' "$TMP/human.stderr" || fail "human report omitted inbound reachability warning"
+grep -q 'FINAL STATUS: NOT_READY' "$TMP/human.stderr" || fail "human report did not preserve NOT_READY gate"
+grep -q 'Records: 31' "$TMP/human.stderr" || fail "human report record count is incorrect"
+pass "human report output and NOT_READY gate"
+
 # Systemd output must be exactly one state token; all known states are classified.
 for state in multiline running_bad_rc degraded unknown starting stopping initializing maintenance offline; do
   set +e
