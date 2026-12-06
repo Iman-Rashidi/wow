@@ -20,7 +20,7 @@ Self-managed VPN infrastructure for Android and Windows/Linux, with user-control
 - A VPN gateway provider can still observe the source IP connecting to the gateway; a VPN does not hide that connection from the hosting provider.
 
 ## Planned architecture
-- Control plane: this private GitHub repository and validation workflows.
+- Control plane: this GitHub repository and validation workflows.
 - Client devices: Android and Windows/Linux.
 - Initial data plane: one provider-approved VPS outside the user's home network, with a WireGuard-compatible tunnel and NAT egress.
 - Future expansion: additional country gateways; optional two-hop routing only if a concrete privacy or routing requirement justifies the extra cost and complexity.
@@ -43,13 +43,17 @@ Self-managed VPN infrastructure for Android and Windows/Linux, with user-control
 - `docs/`: architecture, security, and decision records.
 
 ## Current status
-The repository contains the GitOps skeleton and peer-registry validation. No server is provisioned and no tunnel is active. The next phase is hosting feasibility research; no cloud resource should be created during that phase.
+- GitOps skeleton and peer-registry validation exist on `main`.
+- Preflight foundation is being developed on `feature/preflight-foundation-2026-12-06` in draft PR #1.
+- The initial Preflight script is incomplete, always returns `NOT_READY`, and is not a VPS readiness gate.
+- No VPS is approved or provisioned; no tunnel is active; no VPN software has been deployed.
+- Hosting feasibility remains unresolved. Do not create a cloud resource until a provider passes the documented acceptance gates and the owner approves it.
 
 ## Validation
-Run locally:
+Run peer-registry validation locally:
 
 ```bash
 python3 scripts/validate-peers.py
 ```
 
-GitHub Actions runs the same validation on pushes and pull requests.
+The Preflight foundation's syntax-only workflow runs `bash -n`; this does not prove runtime correctness or host readiness. See [Preflight implementation status](docs/PREFLIGHT-STATUS.md).
