@@ -424,11 +424,12 @@ d=json.load(open(sys.argv[1],encoding="utf-8"))
 ids={x["id"]:x for x in d["results"]}
 assert ids["critical:root"]["status"]=="PASS", ids["critical:root"]
 assert ids["critical:systemd"]["status"]=="PASS", ids["critical:systemd"]
-assert ids["fw:effective"]["status"]=="PASS", ids["fw:effective"]
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "nft=non-empty-ruleset-semantic-analysis-not-implemented" in ids["fw:effective"]["detail"], ids["fw:effective"]
 assert ids["ssh:config-permissions"]["status"]=="PASS", ids["ssh:config-permissions"]
 for key in ("permissions:ssh-host-private-key","permissions:ssh-host-private-key-rsa","permissions:root-ssh-directory","permissions:wireguard-directory"):
     assert ids[key]["status"]=="PASS", ids[key]
-print("PASS: root-mode systemd, nftables DROP parsing, SSH 0644 acceptance, protected-path permissions")
+print("PASS: root-mode systemd, conservative nftables non-PASS guard, SSH 0644 acceptance, protected-path permissions")
 PY
 
 # Adverse fixtures: permissive UFW policy, pending upgrades, DNS failure, and broad key mode.
