@@ -45,7 +45,7 @@ Self-managed VPN infrastructure for Android and Windows/Linux, with user-control
 ## Current status
 - GitOps skeleton and peer-registry validation exist on `main`.
 - Preflight foundation is being developed on `feature/preflight-foundation-2026-12-06` in draft PR #1.
-- Preflight `0.2.0-dev` now includes read-only system, network, firewall, service, updates-simulation, and selected permissions inventory plus an isolated harness. It deliberately always returns `NOT_READY`; firewall and network checks have documented limits and it is not a VPS readiness gate.
+- Preflight `0.2.0-dev` includes read-only system, network, first-pass firewall, service, APT-simulation, and selected permissions inventory plus an offline stub-based harness. GitHub Actions run #36 passed Bash syntax, ShellCheck, and harness checks. Firewall F1–F16 and Updates U1–U5 are not yet fully ported; the script deliberately returns `NOT_READY` and is not a VPS readiness gate.
 - No VPS is approved or provisioned; no tunnel is active; no VPN software has been deployed.
 - Hosting feasibility remains unresolved. Do not create a cloud resource until a provider passes the documented acceptance gates and the owner approves it.
 
@@ -56,4 +56,4 @@ Run peer-registry validation locally:
 python3 scripts/validate-peers.py
 ```
 
-The Preflight foundation's syntax-only workflow runs `bash -n`; this does not prove runtime correctness or host readiness. See [Preflight implementation status](docs/PREFLIGHT-STATUS.md) and run the offline harness with `bash tests/preflight-harness.sh`.
+The Preflight workflow runs `bash -n`, ShellCheck, and an isolated harness. These are development tests, not a clean Ubuntu VM test or host-readiness proof. See [Preflight implementation status](docs/PREFLIGHT-STATUS.md) and run the offline harness with `bash tests/preflight-harness.sh`.
