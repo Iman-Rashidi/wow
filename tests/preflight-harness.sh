@@ -137,4 +137,43 @@ if grep -nE '(^|[;&|[:space:]])(apt-get|apt|systemctl)[[:space:]]+(install|updat
 fi
 pass "static mutation-pattern scan"
 
+# Root-mode fixture: fake effective UID and stat metadata only inside this test.
+ROOT_STUB="$TMP/root-bin"
+mkdir -p "$ROOT_STUB" "$FS/root/.ssh" "$FS/etc/wireguard"
+touch "$FS/etc/ssh/ssh_host_ed25519_key" "$FS/etc/ssh/ssh_host_rsa_key"
+cat > "$ROOT_STUB/id" <<'EOF'
+#!/bin/sh
+[ "$1" = -u ] && { echo 0; exit 0; }
+exit 0
+EOF
+cat > "$ROOT_STUB/stat" <<'EOF'
+#!/bin/sh
+for path do :; done
+case "$path" in
+  */etc/ssh/sshd_config) echo '644:0:0' ;;
+  */etc/ssh/ssh_host_ed25519_key|*/etc/ssh/ssh_host_rsa_key) echo '600:0' ;;
+  */root/.ssh|*/etc/wireguard) echo '700:0' ;;
+  *) exec /usr/bin/stat "$@" ;;
+esac
+EOF
+chmod +x "$ROOT_STUB"/*
+
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
+ROOT_RC=$?
+set -e
+[[ "$ROOT_RC" -eq 2 ]] || fail "root fixture must return development exit 2, got $ROOT_RC"
+python3 - "$TMP/root.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["critical:root"]["status"]=="PASS", ids["critical:root"]
+assert ids["critical:systemd"]["status"]=="PASS", ids["critical:systemd"]
+assert ids["fw:effective"]["status"]=="PASS", ids["fw:effective"]
+assert ids["ssh:config-permissions"]["status"]=="PASS", ids["ssh:config-permissions"]
+for key in ("permissions:ssh-host-private-key","permissions:ssh-host-private-key-rsa","permissions:root-ssh-directory","permissions:wireguard-directory"):
+    assert ids[key]["status"]=="PASS", ids[key]
+print("PASS: root-mode systemd, nftables DROP parsing, SSH 0644 acceptance, protected-path permissions")
+PY
+
 printf 'ALL HARNESS TESTS PASSED\n'
