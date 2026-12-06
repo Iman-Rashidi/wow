@@ -8,7 +8,7 @@
 
 - Read-only Bash audit framework with `PASS`, `WARNING`, `BLOCKED`, and `SKIPPED` records.
 - Critical gates: effective root, Debian/Ubuntu family, systemd runtime/state, architecture, baseline utilities.
-- Systemd captures exit status independently from output; running, degraded, transitional, offline, and unknown states are distinct.
+- Systemd captures exit status independently from output; output must contain exactly one state token; `running` is PASS only with exit code 0; degraded/transitional/maintenance/unknown states remain WARNING; offline remains BLOCKED.
 - Hardware inventory: MemAvailable, CPU count, swap, root filesystem capacity. RAM target: at least 1024 MiB. Root filesystem: at least 10240 MB PASS; 2048–10239 MB WARNING; below 2048 MB BLOCKED.
 - Network inventory: global-scope IPv4/IPv6 addresses, default routes, resolver lookup, bounded HTTPS/TCP 443 probe, local TCP/UDP listeners.
 - Explicit warnings that global-scope addressing is not proof of public reachability and server-side checks do not prove client DNS/IPv6 leak protection.
@@ -18,12 +18,12 @@
 - Selected sensitive-path ownership/mode checks without reading private-key contents.
 - Human-readable output and JSON output when Python 3 is available.
 - Deliberate development verdict: always `NOT_READY`, exit code 2.
-- Offline harness with temporary root filesystem and PATH stubs.
-- CI workflow for Bash syntax, ShellCheck, and the isolated harness.
+- Offline harness with temporary root filesystem and a restricted utility PATH; host-dependent identity, architecture, CPU, memory, swap, disk, date, and file metadata are stubbed for deterministic behavior.
+- CI workflow for Bash syntax, ShellCheck, isolated harness, and a live read-only smoke on a fresh GitHub-hosted Ubuntu 24.04 runner.
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#140 / run ID 47601538994** on test commit `514855a895fc249ac20d57a61dd7eb69702df811`. The earlier code and harness validation #138 / run ID `47601435514` also passed on commit `ef48407340b6b4f63b5e40c1350623a1b892e29c`.
+Latest verified successful GitHub Actions run: **#165 / run ID 47602319363** on commit `73046f7d4f572a73a1e531791a55d8d3fcc0e445`, using the GitHub-hosted Ubuntu 24.04 runner. Earlier runs #138 and #140 passed the firewalld unknown-policy and unknown-state regressions.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -73,3 +73,14 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 ## Next phase after Preflight
 
 Hosting acceptance remains a separate gate. No VPS is currently approved or provisioned. Do not install Hiddify, Xray, WireGuard, AmneziaWG, Docker, or any VPN server component until the provider is explicitly approved and the owner authorizes the exact deployment plan.
+
+
+## Latest verification — Run #165 (2026-12-06)
+
+- Run #165 / ID `47602319363` on commit `73046f7d4f572a73a1e531791a55d8d3fcc0e445` completed successfully.
+- Runner image: GitHub-hosted Ubuntu 24.04.
+- Bash syntax: PASS; ShellCheck: PASS; isolated regression harness: PASS; live read-only runner smoke: PASS.
+- The harness now constrains the executed audit's PATH to explicit utility symlinks and stubs, including host-derived identity, architecture, CPU count, memory/swap, disk, date, and file metadata. It no longer inherits the host PATH for test invocations. `cat` is explicitly whitelisted for nft fixture generation.
+- Systemd parser now rejects empty/multi-line output and rejects a `running` state paired with a non-zero exit code. Regression fixtures cover multiline output and inconsistent exit status.
+- Live Ubuntu 24.04 smoke emitted valid JSON with 30 records and correctly retained `NOT_READY`. This was a non-root runner smoke, not a root-complete host audit, dedicated VM security acceptance, or VPS test.
+- No firewall, route, DNS, service, package, or system configuration was changed. No deployment or merge occurred.
