@@ -86,3 +86,11 @@ Hosting acceptance remains a separate gate. No VPS is currently approved or prov
 - Systemd parser now rejects empty/multi-line output and rejects a `running` state paired with a non-zero exit code. Regression fixtures cover multiline output and inconsistent exit status.
 - Live Ubuntu 24.04 smoke emitted valid JSON with 30 records and correctly retained `NOT_READY`. This was a non-root runner smoke, not a root-complete host audit, dedicated VM security acceptance, or VPS test.
 - No firewall, route, DNS, service, package, or system configuration was changed. No deployment or merge occurred.
+
+
+## Intermediate CI failures resolved
+
+- Run #149 / ID `47602022538` did not pass Bash syntax after an intermediate Systemd edit. The source file was restored from the last clean baseline and the Systemd change was reapplied with a complete block replacement; the subsequent syntax check passed.
+- Run #161 / ID `47602179523` passed syntax and ShellCheck but failed an nftables fixture because the newly restricted PATH omitted the `cat` utility used by the fixture stub. `cat` was added explicitly to the harness utility whitelist.
+- Run #163 / ID `47602229587` then passed the full isolated harness. Run #165 subsequently passed the Ubuntu 24.04 runner smoke as well.
+- These failed intermediate runs remain part of the audit history; they are not represented as successful validations.
