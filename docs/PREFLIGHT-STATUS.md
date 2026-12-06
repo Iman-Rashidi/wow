@@ -23,17 +23,17 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run before the newest harness-only commits: **#61 / run ID 47598088410** (commit `4cd3f6bcab39b785b85212060d9d4381ec30486d`). Run #59 / `47598042898` also completed successfully earlier.
+Latest verified successful GitHub Actions run: **#78 / run ID 47599092843** on commit `08a085e8b34e89b11160ceeb2606b4f2c3357ee6`.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
-- Isolated harness: PASS.
-- Covered cases on the last verified CI run: Systemd degraded and running; critical gate continuation; IPv4 fixture detection; firewall needs-root aggregation; restrictive nftables DROP evidence; nftables parsed-partially and parse-failed states; permissive UFW conflict; APT pending-upgrade simulation; DNS failure; SSH config mode 0644 acceptance; protected-path restrictive and insecure modes; JSON output; static mutation-pattern scan.
-- Added after that CI run: multiple nftables input base-chain fixtures (all DROP vs mixed DROP/ACCEPT), F16 root-limited visibility fixture (restrictive nftables plus unreadable iptables), and firewalld-running/zone-policy-unknown fixture. These additions are committed but **have not yet been executed by CI**; no run has been verified for the current branch head.
-- Harness output ended with `ALL HARNESS TESTS PASSED`.
+- Offline harness: PASS; output ended with `ALL HARNESS TESTS PASSED`.
+- Covered cases include Systemd running/degraded, critical-gate continuation, IPv4 fixture detection, firewall needs-root aggregation, restrictive nftables DROP evidence, nftables partial/failed parser states, multiple input chains (all DROP and mixed DROP/ACCEPT), F16 root-limited visibility, firewalld running with unknown zone policy, permissive UFW conflict, APT pending-upgrade simulation, DNS failure, SSH config mode 0644 acceptance, protected-path modes, JSON output, and static mutation-pattern scan.
+- The multi-chain fixture deliberately expects aggregate WARNING when iptables/ip6tables are unreadable, even if nftables input chains are restrictive. This verifies the conservative F16 rule rather than manufacturing a PASS.
+
+Runs #70, #72, #74, and #76 failed while the harness expectations/fixtures were being corrected. The current head's Run #78 is the first verified successful run after those additions.
 
 This is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on the user's VPS.
-
 ## Strict read-only boundaries
 
 The audit does not install/update packages, modify firewall rules, change DNS/routes, start/stop/enable services, create users, generate keys, write configuration, or download/execute remote scripts.
@@ -55,7 +55,7 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 
 ## Remaining release gates
 
-1. Complete static review of Firewall F1–F16 and the three-state nft parser; execute the newly added multi-chain, root-limited visibility, and firewalld uncertainty fixtures, then add remaining backend conflict edge cases.
+1. Complete static review and full port of Firewall F1–F16. The current multi-chain, root-limited visibility, and firewalld uncertainty fixtures passed in CI Run #78; remaining backend conflict cases and full semantic/packet-path limitations still need review.
 2. Port Updates U1–U5 completely, preserving freshness/clock-skew handling, unattended-policy semantics, package-name validation, and non-root APT simulation behavior without compromising read-only guarantees.
 3. Expand permissions fixtures for ownership, mode, symlink, and absent-path cases.
 4. Add IPv4/IPv6 route and DNS failure fixtures.
