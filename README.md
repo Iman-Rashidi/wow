@@ -84,3 +84,5 @@ Latest reporting validation: GitHub Actions Run #197 / ID `47603365424` passed B
 
 
 Latest root-path validation: GitHub Actions Run #200 / ID `47603520870` passed Bash syntax, ShellCheck, offline regression harness, non-root Ubuntu 24.04 smoke, and a `sudo` root-enabled smoke. Both smoke runs emitted valid JSON with 31 unique records; the root run verified `critical:root = PASS`, while the development verdict correctly remained `NOT_READY`. This is an ephemeral GitHub-hosted runner check, not a dedicated clean-image VM acceptance or VPS test.
+
+Latest PR-head validation: GitHub Actions Run #202 / ID `47603587557` on head commit `0b8b736f02031364eba1375956f738ee48bd900c` completed successfully. Bash syntax, ShellCheck, isolated offline regression harness, non-root Ubuntu 24.04 read-only smoke, and root-enabled Ubuntu 24.04 read-only smoke all passed. This is GitHub-hosted runner evidence, not a clean-image VM acceptance or VPS deployment test. PR #1 remains Draft/Open/Unmerged; `main` and external infrastructure remain untouched.
