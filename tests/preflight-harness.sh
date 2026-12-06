@@ -170,6 +170,11 @@ fi
 printf '%s\n' "${STUB_APT_LINE:-0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.}"
 exit 0
 EOF
+cat > "$STUB/date" <<'EOF'
+#!/bin/sh
+[ "$1" = +%s ] || exit 2
+printf '%s\n' "${STUB_NOW:-2000000000}"
+EOF
 cat > "$STUB/sshd" <<'EOF'
 #!/bin/sh
 exit 0
@@ -251,6 +256,33 @@ assert ids["updates:apt-simulation"]["status"]=="SKIPPED", ids["updates:apt-simu
 assert "simulation failed" in ids["updates:apt-simulation"]["detail"], ids["updates:apt-simulation"]
 print("PASS: failed APT simulation is SKIPPED")
 PY
+
+# Deterministic APT index timestamp classification boundaries.
+# These assert current implementation behavior only; they do not define U1-U4.
+check_index_state() {
+  local label="$1" age="$2" expected="$3" fixture="$TMP/index-$1"
+  cp -a "$FS" "$fixture"
+  : > "$fixture/var/lib/apt/lists/test_Packages"
+  touch -d "@$((2000000000-age))" "$fixture/var/lib/apt/lists/test_Packages"
+  set +e
+  STUB_NOW=2000000000 WOW_AUDIT_ROOT="$fixture" STUB_SYSTEMD_STATE=running PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/index-$label.json" 2>"$TMP/index-$label.log"
+  local rc=$?
+  set -e
+  [[ "$rc" -eq 2 ]] || fail "index $label fixture must retain development exit 2"
+  python3 - "$TMP/index-$label.json" "$expected" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+detail=ids["updates:apt-simulation"]["detail"]
+assert sys.argv[2] in detail, (sys.argv[2], detail)
+assert ids["updates:apt-simulation"]["status"]=="WARNING", ids["updates:apt-simulation"]
+print("PASS: APT index timestamp classified as "+sys.argv[2])
+PY
+}
+check_index_state "fresh-boundary" 604800 "fresh-estimate"
+check_index_state "aging-boundary" 1209600 "aging-estimate"
+check_index_state "stale" 1209601 "stale-estimate"
+check_index_state "clock-skew" -301 "unknown(clock-skew)"
 
 # Root-mode fixture: fake effective UID and stat metadata only inside this test.
 ROOT_STUB="$TMP/root-bin"
