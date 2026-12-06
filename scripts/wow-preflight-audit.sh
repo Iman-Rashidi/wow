@@ -194,6 +194,12 @@ if has ufw; then
       else
         FW_RESTRICTIVE=true; FW_UNKNOWN_POLICY=true; FW_DETAILS+=("ufw=active-default-deny-ipv6-config-unverified-or-disabled")
       fi
+      # Default-deny does not neutralize explicit inbound ALLOW/LIMIT rules.
+      # Their source, interface, protocol and destination scope are not parsed.
+      if printf '%s\\n' "$UFW_OUT" | grep -Eqi '^[[:space:]]*[^[:space:]].*[[:space:]](ALLOW|LIMIT)[[:space:]]+IN([[:space:]]|$)'; then
+        FW_UNKNOWN_POLICY=true
+        FW_DETAILS+=("ufw=active-inbound-allow-rules-not-semantically-reviewed")
+      fi
     elif printf '%s' "$UFW_OUT" | grep -Eqi 'Default: allow \(incoming\)'; then FW_CONFLICT=true; FW_DETAILS+=("ufw=active-default-allow-incoming")
     else FW_UNKNOWN_POLICY=true; FW_DETAILS+=("ufw=active-policy-unknown"); fi
   elif printf '%s' "$UFW_OUT" | grep -Eqi '^Status: inactive'; then FW_DETAILS+=("ufw=inactive")
