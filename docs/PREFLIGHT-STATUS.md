@@ -1,44 +1,56 @@
 # Preflight implementation status
 
 **Branch:** `feature/preflight-foundation-2026-12-06`  
-**Current version:** `0.1.0-dev`  
-**State:** incomplete development foundation; not approved for VPS deployment.
+**Current version:** `0.2.0-dev`  
+**State:** expanded development implementation; not approved for VPS deployment.
 
-## Implemented in this branch
+## Implemented
 
-- Read-only Bash report foundation.
-- Critical checks for effective root, OS family, systemd runtime/state, architecture, and baseline utilities.
-- Systemd exit status is captured separately from stdout so `degraded` is not overwritten by an `unknown` fallback.
-- `running`, `degraded`, `starting`, `stopping`, `offline`, and unrecognized states are reported separately.
-- Independent baseline inventory for memory, logical CPU count, and root filesystem capacity.
-- A failed critical check does not immediately terminate independent checks.
-- Final verdict is deliberately hard-coded to `NOT_READY` until the remaining audit phases and tests exist.
-- Exit code is deliberately non-zero (`2`) while this is a partial implementation.
+- Read-only Bash audit framework with `PASS`, `WARNING`, `BLOCKED`, and `SKIPPED` records.
+- Critical gates: effective root, Debian/Ubuntu family, systemd runtime/state, architecture, baseline utilities.
+- Systemd captures exit status independently from output; running, degraded, transitional, offline, and unknown states are distinct.
+- Hardware inventory: MemAvailable, CPU count, swap, root filesystem capacity.
+- Network inventory: global-scope IPv4/IPv6 addresses, default routes, resolver lookup, bounded HTTPS/TCP 443 probe, local TCP/UDP listeners.
+- Explicit warnings that global-scope addressing is not proof of public reachability and server-side checks do not prove client DNS/IPv6 leak protection.
+- Conservative firewall evidence aggregation across UFW, firewalld, nftables, iptables and ip6tables. Mixed, unknown, permission-limited, or partially parsed evidence cannot produce a clean PASS.
+- Service inventory, SSH configuration permission/syntax checks where safely available.
+- APT simulation only; no package index refresh or package installation.
+- Sensitive-path ownership/mode checks without reading private-key contents.
+- Human-readable output and JSON output when Python 3 is available.
+- Deliberate development verdict: always `NOT_READY`, exit code 2.
+- Offline harness with temporary root filesystem and PATH stubs.
+- CI workflow for Bash syntax, ShellCheck when preinstalled, and the isolated harness.
 
-## Not implemented yet
+## Strict read-only boundaries
 
-- IPv4/IPv6 addressing and route checks.
-- DNS and bounded HTTPS/TCP/UDP probes.
-- Firewall aggregation and backend parsers (F1–F16 reviewed in conversation, not yet integrated into this file).
-- SSH and listening-service/port inventory.
-- APT/unattended-upgrades checks (U1–U5 reviewed in conversation, not yet integrated).
-- Permissions and ownership audit.
-- Machine-readable JSON output.
-- Isolated PATH-stub test harness.
-- Full static analysis and clean Ubuntu VM validation.
+The audit does not install/update packages, modify firewall rules, change DNS/routes, start/stop/enable services, create users, generate keys, write configuration, or download/execute remote scripts.
 
-## Safety contract
+The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even a dry-run can have version-specific logging side effects. APT simulation is not a substitute for a full security-update audit.
 
-This script must remain read-only. It must not install packages, change firewall/DNS/routes, start or stop services, create users, generate keys, write system configuration, or download and execute installers.
+## Known limitations — not production-ready
 
-Do not interpret this version as a server readiness check. It is an initial code foundation only. Do not run it on a production host as an approval gate.
+- Firewall parsers are conservative text-based evidence checks, not a complete semantic evaluation of nftables/iptables chains, jumps, sets, NAT, all tables, or packet paths. firewalld zone policy is not fully parsed. A firewall PASS means only that restrictive evidence was observed, not that every ingress path is secure.
+- nftables parsing is intentionally limited to visible input base-chain policy lines; it does not prove complete ruleset semantics.
+- UDP reachability cannot be proven from local socket inventory; provider-side or remote endpoint testing is still required.
+- DNS resolver success does not prove resistance to DNS interception or client DNS leak protection.
+- IPv6 address/route inventory does not prove tunnel routing or kill-switch behavior.
+- HTTPS probe is a bounded outbound check, not a general connectivity or censorship test.
+- SSH checks cover the primary config path only; included files, alternate daemon arguments, authorized_keys, and effective remote exposure need additional review.
+- Permission checks cover selected sensitive paths only; they do not audit every file or service.
+- APT index freshness is an estimate based on package-list file timestamps and is not proof that all repositories or security advisories are current.
+- The harness is offline and stub-based; it is not equivalent to a clean Ubuntu VM integration test.
 
-## Next implementation order
+## Remaining release gates
 
-1. Review and finalize Systemd behavior.
-2. Implement IPv4 classification without equating a global-scope address with proven public reachability.
-3. Implement file ownership/mode/symlink checks without incorrectly rejecting a valid `sshd_config` mode of 0644.
-4. Integrate Firewall and Updates only from the reviewed source blocks, preserving the documented limitations and F16/U1–U5 behavior.
-5. Add isolated PATH stubs for command-dependent checks.
-6. Run `bash -n`, ShellCheck when available, the harness, and a clean Ubuntu 24.04 VM test.
-7. Only then consider a release candidate and update the main branch after review.
+1. Review the complete firewall parser against fixture cases, including all F1–F16 edge cases.
+2. Expand Updates fixtures for stale/fresh/clock-skew, simulation errors, and package counts.
+3. Expand permissions fixtures for ownership, mode, symlink, and absent-path cases.
+4. Add IPv4/IPv6 route and DNS failure fixtures.
+5. Run the GitHub Actions harness and resolve every failure.
+6. Run ShellCheck and a clean Ubuntu 24.04 VM test.
+7. Perform a manual read-only review of the final script and prove no mutating command path exists.
+8. Only after these gates pass, propose a release candidate. Do not merge to `main` or run on a VPS without separate approval.
+
+## Next phase after Preflight
+
+Hosting acceptance remains a separate gate. No VPS is currently approved or provisioned. Do not install Hiddify, Xray, WireGuard, AmneziaWG, Docker, or any VPN server component until the provider is explicitly approved and the owner authorizes the exact deployment plan.
