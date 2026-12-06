@@ -62,6 +62,7 @@ case "$1" in
       degraded) echo degraded; exit 1 ;;
       starting) echo starting; exit 2 ;;
       stopping) echo stopping; exit 4 ;;
+      maintenance) echo maintenance; exit 1 ;;
       offline) echo offline; exit 5 ;;
       unknown) echo unknown; exit 6 ;;
       multiline) printf 'running\nunknown\n'; exit 0 ;;
@@ -254,21 +255,40 @@ assert ids["updates:unattended-policy"]["status"]=="SKIPPED"
 print("PASS: JSON schema, Systemd degraded state, independent inventory, firewall needs-root aggregation, updates read-only gate")
 PY
 
-# Systemd output must be exactly one state token; inconsistent rc cannot pass.
-for state in multiline running_bad_rc; do
+# Systemd output must be exactly one state token; all known states are classified.
+for state in multiline running_bad_rc unknown starting stopping maintenance offline; do
   set +e
   STUB_SYSTEMD_STATE="$state" WOW_AUDIT_ROOT="$FS" PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/systemd-$state.json" 2>"$TMP/systemd-$state.log"
   SD_RC=$?
   set -e
   [[ "$SD_RC" -eq 2 ]] || fail "systemd $state fixture must retain development exit 2"
-  python3 - "$TMP/systemd-$state.json" <<'PY' || exit 1
+  python3 - "$TMP/systemd-$state.json" "$state" <<'PY' || exit 1
 import json,sys
 d=json.load(open(sys.argv[1],encoding="utf-8"))
 ids={x["id"]:x for x in d["results"]}
-assert ids["critical:systemd"]["status"]=="WARNING", ids["critical:systemd"]
-print("PASS: malformed or exit-inconsistent systemd state cannot produce PASS")
+state=sys.argv[2]
+expected="BLOCKED" if state=="offline" else "WARNING"
+assert ids["critical:systemd"]["status"]==expected, ids["critical:systemd"]
+print(f"PASS: systemd {state} classified as {expected}")
 PY
 done
+
+# A missing systemd runtime directory must never be treated as a healthy host.
+FS_NO_SYSTEMD="$TMP/no-systemd-rootfs"
+cp -a "$FS" "$FS_NO_SYSTEMD"
+rm -rf "$FS_NO_SYSTEMD/run/systemd/system"
+set +e
+WOW_AUDIT_ROOT="$FS_NO_SYSTEMD" PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/systemd-no-runtime.json" 2>"$TMP/systemd-no-runtime.log"
+SD_RC=$?
+set -e
+[[ "$SD_RC" -eq 2 ]] || fail "missing systemd runtime fixture must retain development exit 2"
+python3 - "$TMP/systemd-no-runtime.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["critical:systemd"]["status"]=="BLOCKED", ids["critical:systemd"]
+print("PASS: missing systemd runtime directory is BLOCKED")
+PY
 
 # Critical failures must not abort independent inventory.
 grep -q 'critical:root' "$TMP/out.log" || fail "root gate record missing"
