@@ -236,7 +236,7 @@ chmod +x "$STUB"/*
 
 # All runs occur against a temporary fixture root and command stubs.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=degraded PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/out.json" 2>"$TMP/out.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=degraded PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/out.json" 2>"$TMP/out.log"
 RC=$?
 set -e
 [[ "$RC" -eq 2 ]] || fail "development build must return exit 2, got $RC"
@@ -283,7 +283,7 @@ pass "static mutation-pattern scan"
 
 # Updates gate: a clean-looking simulation is still not a security PASS.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_APT_LINE='0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.' PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/apt-none.json" 2>"$TMP/apt-none.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_APT_LINE='0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.' PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/apt-none.json" 2>"$TMP/apt-none.log"
 APT_NONE_RC=$?
 set -e
 [[ "$APT_NONE_RC" -eq 2 ]] || fail "no-upgrade APT fixture must retain development exit 2"
@@ -298,7 +298,7 @@ PY
 
 # Unrecognized apt output must remain WARNING, not be interpreted as zero updates.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_APT_LINE='simulation output format changed' PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/apt-unknown.json" 2>"$TMP/apt-unknown.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_APT_LINE='simulation output format changed' PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/apt-unknown.json" 2>"$TMP/apt-unknown.log"
 APT_UNKNOWN_RC=$?
 set -e
 [[ "$APT_UNKNOWN_RC" -eq 2 ]] || fail "unrecognized APT output fixture must retain development exit 2"
@@ -313,7 +313,7 @@ PY
 
 # Failed apt simulation is SKIPPED and cannot be mistaken for a clean result.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_APT_FAIL=1 PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/apt-failed.json" 2>"$TMP/apt-failed.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_APT_FAIL=1 PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/apt-failed.json" 2>"$TMP/apt-failed.log"
 APT_FAIL_RC=$?
 set -e
 [[ "$APT_FAIL_RC" -eq 2 ]] || fail "failed APT simulation fixture must retain development exit 2"
@@ -334,7 +334,7 @@ check_index_state() {
   : > "$fixture/var/lib/apt/lists/test_Packages"
   touch -d "@$((2000000000-age))" "$fixture/var/lib/apt/lists/test_Packages"
   set +e
-  STUB_NOW=2000000000 WOW_AUDIT_ROOT="$fixture" STUB_SYSTEMD_STATE=running PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/index-$label.json" 2>"$TMP/index-$label.log"
+  STUB_NOW=2000000000 WOW_AUDIT_ROOT="$fixture" STUB_SYSTEMD_STATE=running PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/index-$label.json" 2>"$TMP/index-$label.log"
   local rc=$?
   set -e
   [[ "$rc" -eq 2 ]] || fail "index $label fixture must retain development exit 2"
@@ -355,7 +355,7 @@ check_index_state "clock-skew" -301 "unknown(clock-skew)"
 
 # A resolver process exiting zero without an IPv4 answer must not produce PASS.
 set +e
-STUB_DNS_MODE=malformed WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/dns-malformed.json" 2>"$TMP/dns-malformed.log"
+STUB_DNS_MODE=malformed WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/dns-malformed.json" 2>"$TMP/dns-malformed.log"
 DNS_BAD_RC=$?
 set -e
 [[ "$DNS_BAD_RC" -eq 2 ]] || fail "malformed DNS fixture must retain development exit 2"
@@ -370,7 +370,7 @@ PY
 
 # Route/address edge cases: IPv6 present, IPv4 absent, and malformed route output.
 set +e
-STUB_IPV4_ADDR=0 STUB_IPV6_ADDR=1 STUB_IPV4_ROUTE=absent STUB_IPV6_ROUTE=default WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/route-v6.json" 2>"$TMP/route-v6.log"
+STUB_IPV4_ADDR=0 STUB_IPV6_ADDR=1 STUB_IPV4_ROUTE=absent STUB_IPV6_ROUTE=default WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/route-v6.json" 2>"$TMP/route-v6.log"
 ROUTE_V6_RC=$?
 set -e
 [[ "$ROUTE_V6_RC" -eq 2 ]] || fail "IPv6 route fixture must retain development exit 2"
@@ -386,7 +386,7 @@ print("PASS: IPv6 address/default route and absent IPv4 evidence are distinguish
 PY
 
 set +e
-STUB_IPV4_ROUTE=malformed STUB_IPV6_ROUTE=malformed WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/route-malformed.json" 2>"$TMP/route-malformed.log"
+STUB_IPV4_ROUTE=malformed STUB_IPV6_ROUTE=malformed WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/route-malformed.json" 2>"$TMP/route-malformed.log"
 ROUTE_BAD_RC=$?
 set -e
 [[ "$ROUTE_BAD_RC" -eq 2 ]] || fail "malformed route fixture must retain development exit 2"
@@ -429,7 +429,7 @@ FS_UFW_NOIPV6="$TMP/ufw-no-ipv6-rootfs"
 cp -a "$FS" "$FS_UFW_NOIPV6"
 printf 'IPV6=no\n' > "$FS_UFW_NOIPV6/etc/default/ufw"
 set +e
-WOW_AUDIT_ROOT="$FS_UFW_NOIPV6" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/ufw-no-ipv6.json" 2>"$TMP/ufw-no-ipv6.log"
+WOW_AUDIT_ROOT="$FS_UFW_NOIPV6" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/ufw-no-ipv6.json" 2>"$TMP/ufw-no-ipv6.log"
 UFW_IPV6_RC=$?
 set -e
 [[ "$UFW_IPV6_RC" -eq 2 ]] || fail "UFW IPv6-disabled fixture must return development exit 2"
@@ -465,7 +465,7 @@ print("PASS: active IPv6 with IPv4-only firewall evidence cannot produce firewal
 PY
 
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
 ROOT_RC=$?
 set -e
 [[ "$ROOT_RC" -eq 2 ]] || fail "root fixture must return development exit 2, got $ROOT_RC"
@@ -485,7 +485,7 @@ PY
 
 # Adverse fixtures: permissive UFW policy, pending upgrades, DNS failure, and broad key mode.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_UFW_MODE=allow STUB_APT_LINE='2 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.' STUB_DNS_FAIL=1 STUB_BAD_PERMS=1 PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/adverse.json" 2>"$TMP/adverse.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_UFW_MODE=allow STUB_APT_LINE='2 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.' STUB_DNS_FAIL=1 STUB_BAD_PERMS=1 PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/adverse.json" 2>"$TMP/adverse.log"
 ADVERSE_RC=$?
 set -e
 [[ "$ADVERSE_RC" -eq 2 ]] || fail "adverse fixture must return development exit 2, got $ADVERSE_RC"
@@ -504,7 +504,7 @@ PY
 FS_OWNER="$TMP/owner-rootfs"
 cp -a "$FS" "$FS_OWNER"
 set +e
-WOW_AUDIT_ROOT="$FS_OWNER" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop STUB_BAD_OWNER=1 PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/owner.json" 2>"$TMP/owner.log"
+WOW_AUDIT_ROOT="$FS_OWNER" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop STUB_BAD_OWNER=1 PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/owner.json" 2>"$TMP/owner.log"
 OWNER_RC=$?
 set -e
 [[ "$OWNER_RC" -eq 2 ]] || fail "bad-owner fixture must return development exit 2"
@@ -521,7 +521,7 @@ cp -a "$FS" "$FS_LINK"
 rm -rf "$FS_LINK/etc/wireguard"
 ln -s /tmp/wow-test-target "$FS_LINK/etc/wireguard"
 set +e
-WOW_AUDIT_ROOT="$FS_LINK" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/symlink.json" 2>"$TMP/symlink.log"
+WOW_AUDIT_ROOT="$FS_LINK" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/symlink.json" 2>"$TMP/symlink.log"
 LINK_RC=$?
 set -e
 [[ "$LINK_RC" -eq 2 ]] || fail "symlink fixture must return development exit 2"
@@ -538,7 +538,7 @@ FS_ABSENT="$TMP/absent-rootfs"
 cp -a "$FS" "$FS_ABSENT"
 rm -f "$FS_ABSENT/etc/ssh/ssh_host_rsa_key"
 set +e
-WOW_AUDIT_ROOT="$FS_ABSENT" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/absent.json" 2>"$TMP/absent.log"
+WOW_AUDIT_ROOT="$FS_ABSENT" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/absent.json" 2>"$TMP/absent.log"
 ABSENT_RC=$?
 set -e
 [[ "$ABSENT_RC" -eq 2 ]] || fail "absent-path fixture must return development exit 2"
@@ -553,7 +553,7 @@ PY
 # nftables three-state parser: partial and failed parses must never yield firewall PASS.
 for nft_mode in partial broken; do
   set +e
-  WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE="$nft_mode" PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-$nft_mode.json" 2>"$TMP/nft-$nft_mode.log"
+  WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE="$nft_mode" PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/nft-$nft_mode.json" 2>"$TMP/nft-$nft_mode.log"
   NFT_RC=$?
   set -e
   [[ "$NFT_RC" -eq 2 ]] || fail "nft $nft_mode fixture must return development exit 2"
@@ -571,7 +571,7 @@ done
 # Multiple nftables input base chains: all restrictive may pass; mixed policy must warn.
 for nft_mode in multi_drop mixed; do
   set +e
-  WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE="$nft_mode" PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-$nft_mode.json" 2>"$TMP/nft-$nft_mode.log"
+  WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE="$nft_mode" PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/nft-$nft_mode.json" 2>"$TMP/nft-$nft_mode.log"
   NFT_RC=$?
   set -e
   [[ "$NFT_RC" -eq 2 ]] || fail "nft $nft_mode fixture must return development exit 2"
@@ -594,7 +594,7 @@ done
 
 # A restrictive nftables base-chain policy with an ACCEPT verdict rule is not a clean PASS.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=accept_rule PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-accept-rule.json" 2>"$TMP/nft-accept-rule.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=accept_rule PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/nft-accept-rule.json" 2>"$TMP/nft-accept-rule.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "nft accept-rule fixture must return development exit 2"
@@ -609,7 +609,7 @@ PY
 
 # iptables default DROP plus unreviewed INPUT ACCEPT rules must not produce PASS.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop_rules PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/iptables-accept-rule.json" 2>"$TMP/iptables-accept-rule.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop_rules PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/iptables-accept-rule.json" 2>"$TMP/iptables-accept-rule.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "iptables accept-rule fixture must return development exit 2"
@@ -624,7 +624,7 @@ PY
 
 # F10: an explicit iptables INPUT ACCEPT policy is a backend conflict.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=accept PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/iptables-policy-accept.json" 2>"$TMP/iptables-policy-accept.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=accept PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/iptables-policy-accept.json" 2>"$TMP/iptables-policy-accept.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "iptables ACCEPT policy fixture must return development exit 2"
@@ -639,7 +639,7 @@ PY
 
 # F11: a ruleset without an input hook cannot establish inbound policy.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=no_input PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/nft-no-input.json" 2>"$TMP/nft-no-input.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=no_input PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/nft-no-input.json" 2>"$TMP/nft-no-input.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "nft no-input fixture must return development exit 2"
@@ -654,7 +654,7 @@ PY
 
 # F14: unknown backend state takes priority over restrictive evidence from another backend.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=unknown STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-unknown-state.json" 2>"$TMP/fw-unknown-state.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=unknown STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/fw-unknown-state.json" 2>"$TMP/fw-unknown-state.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "unknown firewall state fixture must return development exit 2"
@@ -669,7 +669,7 @@ PY
 
 # F16: readable restrictive evidence must not hide another backend's root-limited state.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=permission PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-root-limited.json" 2>"$TMP/fw-root-limited.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=permission PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/fw-root-limited.json" 2>"$TMP/fw-root-limited.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "root-limited firewall fixture must return development exit 2"
@@ -684,7 +684,7 @@ PY
 
 # F13: running firewalld with unread zone policy must override restrictive iptables evidence.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop STUB_FIREWALLD_MODE=running PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-firewalld.json" 2>"$TMP/fw-firewalld.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop STUB_FIREWALLD_MODE=running PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/fw-firewalld.json" 2>"$TMP/fw-firewalld.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "firewalld fixture must return development exit 2"
@@ -700,7 +700,7 @@ PY
 
 # Unknown firewalld daemon state must override restrictive iptables evidence.
 set +e
-WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop STUB_FIREWALLD_MODE=unknown PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-firewalld-unknown.json" 2>"$TMP/fw-firewalld-unknown.log"
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop STUB_FIREWALLD_MODE=unknown PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/fw-firewalld-unknown.json" 2>"$TMP/fw-firewalld-unknown.log"
 FW_RC=$?
 set -e
 [[ "$FW_RC" -eq 2 ]] || fail "unknown firewalld state fixture must return development exit 2"
