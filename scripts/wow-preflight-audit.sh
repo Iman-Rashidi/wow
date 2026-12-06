@@ -206,7 +206,7 @@ if has nft; then
           if (index(line, "policy drop") > 0) policy="drop"
           else if (index(line, "policy reject") > 0) policy="reject"
           else if (index(line, "policy accept") > 0) policy="accept"
-          # Do not call a base chain restrictive merely from its default policy.
+          # Default policy alone is not enough to prove a base chain restrictive.
           # Verdict accepts and control-flow to other chains need semantic evaluation.
           if (line ~ /(^|[;[:space:]])(accept|jump|goto|vmap|queue|return)([;[:space:]]|$)/) unreviewed_verdict=1
           depth += opens - closes
