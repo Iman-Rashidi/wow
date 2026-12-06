@@ -1,0 +1,21 @@
+# Private keys and credentials
+*private*.key
+*.pem
+*.p12
+*.pfx
+*.secret
+.env
+.env.*
+credentials/
+secrets/
+
+# Local VPN configurations may contain private keys
+*.conf
+
+# Runtime artifacts
+*.log
+*.tmp
+__pycache__/
+.pytest_cache/
+.DS_Store
+Thumbs.db
