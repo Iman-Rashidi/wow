@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#116 / run ID 47600440598** on code commit `0b3f4f67058be0ea04ae0e939a870bf6f94b9e0d`.
+Latest verified successful GitHub Actions run: **#132 / run ID 47600950917** on code commit `59e8aaeec2b2517253f36516cb2bfed460112df3`.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
@@ -35,11 +35,11 @@ Latest verified successful GitHub Actions run: **#116 / run ID 47600440598** on 
 - Deterministic timestamp fixtures verify the current index-age classification at the 7-day fresh boundary, 14-day aging boundary, stale (>14-day) case, and future timestamp clock-skew case. These test current implementation behavior only; they do not establish or replace the missing approved U1–U4 definitions.
 - Network hardening rejects malformed default-route output instead of treating any non-empty text as a valid route; fixtures cover IPv6 route/address presence, absent IPv4 evidence, and malformed IPv4/IPv6 route output.
 - DNS now requires a syntactically valid IPv4 address from `getent`; a zero exit code with malformed output remains WARNING. Resolver failure and malformed-answer fixtures pass.
-- Run #116 passed Bash syntax, ShellCheck, and all offline harness fixtures.
+- Run #132 passed Bash syntax, ShellCheck, and all offline harness fixtures, including new UFW IPv6-disabled/unverified and active-IPv6-without-explicit-IPv6-firewall-evidence regression cases.
 - F1–F9 exact original definitions were not present in the recovered project context; do not infer or redefine them. Retrieve the original approved checklist before claiming full F1–F16 completion.
 - Parser remains conservative and incomplete: it does not semantically validate all rule expressions, jumps/gotos, sets, NAT, tables, interfaces, address/port scopes, connection tracking, or packet paths.
 
-Run #116 is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
+Run #132 is a CI fixture test on GitHub Actions' Ubuntu runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
 ## Strict read-only boundaries
 
 The audit does not install/update packages, modify firewall rules, change DNS/routes, start/stop/enable services, create users, generate keys, write configuration, or download/execute remote scripts.
@@ -61,7 +61,7 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 
 ## Remaining release gates
 
-1. Retrieve the exact approved definitions for Firewall F1–F9 (not present in recovered context; do not infer them). Then complete static review and full port of F1–F16. CI Run #92 covers known F10–F16 states plus ACCEPT/jump-rule hardening; full semantic/packet-path limitations remain.
+1. Retrieve the exact approved definitions for Firewall F1–F9 (not present in recovered context; do not infer them). Then complete static review and full port of F1–F16. CI Run #132 covers known F10–F16 states, ACCEPT/jump-rule hardening, and the IPv6 coverage regression cases; full semantic/packet-path limitations remain.
 2. Recover the exact approved definitions for Updates U1–U5 before claiming full coverage. Current tests cover APT simulation zero-upgrade, malformed-output, failure, pending-upgrade, and timestamp freshness/clock-skew classification. These do not replace the exact approved U1–U4 definitions. U5 is known: `updates:unattended-policy` may PASS only when unattended-upgrade reports no pending packages and `APT_FRESHNESS_STATUS=fresh`; otherwise it remains SKIPPED. Do not execute unattended-upgrade under the current strict read-only contract. Recover U1–U4, then implement the approved package-name and privilege semantics without compromising read-only guarantees.
 3. Permission fixtures now cover non-root ownership, symlink, and absent optional paths; expand to directory/file-specific ownership and mode edge cases.
 4. Route and DNS fixtures now cover malformed output, missing IPv4 evidence, IPv6 route/address presence, resolver failure, and malformed DNS answers; extend with additional edge cases only after reviewing their exact acceptance requirements.
