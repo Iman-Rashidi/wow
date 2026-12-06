@@ -476,6 +476,7 @@ EOF
 cat > "$ROOT_STUB/stat" <<'EOF'
 #!/bin/sh
 for path do :; done
+if [ "${STUB_BAD_STAT:-0}" = 1 ]; then echo 'unparseable metadata'; exit 0; fi
 case "$path" in
   */etc/ssh/sshd_config) echo '644:0:0' ;;
   */etc/ssh/ssh_host_ed25519_key|*/etc/ssh/ssh_host_rsa_key)
@@ -627,6 +628,44 @@ d=json.load(open(sys.argv[1],encoding="utf-8"))
 ids={x["id"]:x for x in d["results"]}
 assert ids["permissions:ssh-host-private-key-rsa"]["status"]=="SKIPPED", ids["permissions:ssh-host-private-key-rsa"]
 print("PASS: absent optional SSH host key is reported as SKIPPED")
+PY
+
+# Sensitive key and directory paths must have the expected filesystem object type.
+FS_TYPE="$TMP/type-rootfs"
+cp -a "$FS" "$FS_TYPE"
+rm -f "$FS_TYPE/etc/ssh/ssh_host_ed25519_key"
+mkdir "$FS_TYPE/etc/ssh/ssh_host_ed25519_key"
+rm -rf "$FS_TYPE/etc/wireguard"
+touch "$FS_TYPE/etc/wireguard"
+set +e
+WOW_AUDIT_ROOT="$FS_TYPE" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/path-type.json" 2>"$TMP/path-type.log"
+TYPE_RC=$?
+set -e
+[[ "$TYPE_RC" -eq 2 ]] || fail "wrong sensitive path type fixture must retain development exit 2"
+python3 - "$TMP/path-type.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["permissions:ssh-host-private-key"]["status"]=="WARNING", ids["permissions:ssh-host-private-key"]
+assert "not a regular file" in ids["permissions:ssh-host-private-key"]["detail"]
+assert ids["permissions:wireguard-directory"]["status"]=="WARNING", ids["permissions:wireguard-directory"]
+assert "not a directory" in ids["permissions:wireguard-directory"]["detail"]
+print("PASS: sensitive paths with wrong file/directory types are WARNING")
+PY
+
+# Malformed stat output must not be interpreted as restrictive metadata.
+set +e
+STUB_BAD_STAT=1 WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/stat-malformed.json" 2>"$TMP/stat-malformed.log"
+STAT_RC=$?
+set -e
+[[ "$STAT_RC" -eq 2 ]] || fail "malformed stat fixture must retain development exit 2"
+python3 - "$TMP/stat-malformed.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["permissions:ssh-host-private-key"]["status"]=="WARNING", ids["permissions:ssh-host-private-key"]
+assert "could not be validated" in ids["permissions:ssh-host-private-key"]["detail"]
+print("PASS: malformed stat metadata cannot produce permissions PASS")
 PY
 
 # nftables three-state parser: partial and failed parses must never yield firewall PASS.
