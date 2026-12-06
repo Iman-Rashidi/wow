@@ -59,7 +59,12 @@ EOF
 cat > "$STUB/getent" <<'EOF'
 #!/bin/sh
 [ "${STUB_DNS_FAIL:-0}" = 1 ] && exit 2
-echo '93.184.216.34 STREAM example.com'
+if [ "${STUB_DNS_MODE:-valid}" = malformed ]; then
+  echo 'resolver returned an invalid address'
+else
+  echo '93.184.216.34 STREAM example.com'
+fi
+exit 0
 EOF
 cat > "$STUB/curl" <<'EOF'
 #!/bin/sh
@@ -295,6 +300,21 @@ check_index_state "fresh-boundary" 604800 "fresh-estimate"
 check_index_state "aging-boundary" 1209600 "aging-estimate"
 check_index_state "stale" 1209601 "stale-estimate"
 check_index_state "clock-skew" -301 "unknown(clock-skew)"
+
+# A resolver process exiting zero without an IPv4 answer must not produce PASS.
+set +e
+STUB_DNS_MODE=malformed WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running PATH="$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/dns-malformed.json" 2>"$TMP/dns-malformed.log"
+DNS_BAD_RC=$?
+set -e
+[[ "$DNS_BAD_RC" -eq 2 ]] || fail "malformed DNS fixture must retain development exit 2"
+python3 - "$TMP/dns-malformed.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["network:dns"]["status"]=="WARNING", ids["network:dns"]
+assert "no recognizable IPv4" in ids["network:dns"]["detail"], ids["network:dns"]
+print("PASS: malformed resolver output cannot produce DNS PASS")
+PY
 
 # Route/address edge cases: IPv6 present, IPv4 absent, and malformed route output.
 set +e
