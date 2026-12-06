@@ -295,11 +295,29 @@ grep -q 'critical:root' "$TMP/out.log" || fail "root gate record missing"
 grep -q 'system:memory' "$TMP/out.log" || fail "memory inventory did not continue after critical gate"
 pass "critical gate does not abort independent checks"
 
-# Ensure the script contains no known mutating command invocations.
-if grep -nE '(^|[;&|[:space:]])(apt-get|apt|systemctl)[[:space:]]+(install|update|upgrade|start|stop|restart|enable|disable)([[:space:]]|$)|(^|[;&|[:space:]])(ufw|nft|iptables|ip6tables)[[:space:]]+(allow|deny|delete|flush|add|insert|replace)([[:space:]]|$)|curl[^\n]*\|[[:space:]]*(sh|bash)' "$SCRIPT"; then
+# Static read-only contract scan: reject common package, service, firewall,
+# routing, account, key-generation, and filesystem mutation command forms.
+scan_mutations() {
+  local source="$1"
+  local pattern='(^|[;&|[:space:]])(apt-get|apt)[[:space:]]+(install|update|upgrade|full-upgrade|dist-upgrade|autoremove|autoclean)([[:space:]]|$)|(^|[;&|[:space:]])systemctl[[:space:]].*(start|stop|restart|reload|enable|disable|mask|unmask|daemon-reload|set-property)([[:space:]]|$)|(^|[;&|[:space:]])ufw[[:space:]].*(allow|deny|delete|insert|route)([[:space:]]|$)|(^|[;&|[:space:]])nft[[:space:]]+(-f|.*[[:space:]](add|insert|delete|flush|replace|create|destroy|rename|reset)([[:space:]]|$))|(^|[;&|[:space:]])(iptables|ip6tables)(-restore)?[[:space:]].*(-A|-I|-D|-F|-P|-R|-N|-X)([[:space:]]|$)|(^|[;&|[:space:]])ip[[:space:]]+(addr|address|route|rule|link)[[:space:]].*(add|delete|replace|flush|set)([[:space:]]|$)|(^|[;&|[:space:]])sysctl[[:space:]]+-w([[:space:]]|$)|(^|[;&|[:space:]])(chmod|chown|useradd|usermod|passwd|ssh-keygen|mkdir|touch|rm|mv|cp|install|tee|truncate|dd)[[:space:]]|(^|[;&|[:space:]])wg[[:space:]]+genkey([[:space:]]|$)|(^|[;&|[:space:]])sed[[:space:]]+-i([[:space:]]|$)|curl[^\n]*\|[[:space:]]*(sh|bash)'
+  grep -nE "$pattern" <(sed '/^[[:space:]]*#/d' "$source")
+}
+if scan_mutations "$SCRIPT"; then
   fail "potential mutating command pattern found"
 fi
 pass "static mutation-pattern scan"
+
+# Prove the scanner catches representative route and package mutations.
+cat > "$TMP/mutating-fixture.sh" <<'EOF'
+#!/bin/bash
+ip route add blackhole 192.0.2.0/24
+apt-get install -y example-package
+EOF
+if scan_mutations "$TMP/mutating-fixture.sh" >/dev/null; then
+  pass "static mutation scanner detects route and package writes"
+else
+  fail "static mutation scanner missed representative mutating commands"
+fi
 
 # Updates gate: a clean-looking simulation is still not a security PASS.
 set +e
