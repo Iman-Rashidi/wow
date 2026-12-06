@@ -116,7 +116,9 @@ case "$*" in *-ltn*) echo 'LISTEN 0 128 0.0.0.0:22 0.0.0.0:*' ;; *-lun*) ;; esac
 EOF
 cat > "$STUB/ufw" <<'EOF'
 #!/bin/sh
-if [ "${STUB_UFW_MODE:-deny}" = allow ]; then
+if [ "${STUB_UFW_MODE:-deny}" = inactive ]; then
+  echo "Status: inactive"
+elif [ "${STUB_UFW_MODE:-deny}" = allow ]; then
   echo 'Status: active'
   echo 'Default: allow (incoming), allow (outgoing), disabled (routed)'
 elif [ "${STUB_UFW_MODE:-deny}" = allow-rule ]; then
@@ -843,6 +845,22 @@ assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
 assert "firewalld=unknown-state" in ids["fw:effective"]["detail"], ids["fw:effective"]
 assert "INPUT-DROP" in ids["fw:effective"]["detail"], ids["fw:effective"]
 print("PASS: unknown firewalld state overrides restrictive iptables evidence")
+PY
+
+# F16 precedence: an unknown backend state must override a separate backend that is root-limited.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_UFW_MODE=inactive STUB_FIREWALLD_MODE=unknown STUB_NFT_MODE=permission STUB_IPTABLES_MODE=permission PATH="$ROOT_STUB:$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/fw-unknown-plus-root-limited.json" 2>"$TMP/fw-unknown-plus-root-limited.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "unknown plus root-limited firewall fixture must return development exit 2"
+python3 - "$TMP/fw-unknown-plus-root-limited.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "firewalld=unknown-state" in ids["fw:effective"]["detail"], ids["fw:effective"]
+assert "needs-root" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: unknown firewall backend state overrides pure root-limited evidence")
 PY
 
 printf 'ALL HARNESS TESTS PASSED\n'
