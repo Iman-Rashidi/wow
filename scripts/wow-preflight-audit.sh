@@ -241,7 +241,7 @@ if has nft; then
         fi
         ;;
       parsed-partially)
-        FW_UNKNOWN_POLICY=true; FW_DETAILS+=("nft=parsed-partially-input-chain-policy-unknown")
+        FW_UNKNOWN_POLICY=true; FW_DETAILS+=("nft=parsed-partially-input-chain-policy-unknown; partial=$NFT_PARTIAL_COUNT")
         ;;
       *)
         FW_UNKNOWN_STATE=true; FW_DETAILS+=("nft=parse-failed")
