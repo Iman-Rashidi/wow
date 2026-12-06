@@ -218,7 +218,9 @@ for path do :; done
 case "$path" in
   */etc/ssh/sshd_config) echo '644:0:0' ;;
   */etc/ssh/ssh_host_ed25519_key|*/etc/ssh/ssh_host_rsa_key)
-    if [ "${STUB_BAD_PERMS:-0}" = 1 ]; then echo '644:0'; else echo '600:0'; fi ;;
+    if [ "${STUB_BAD_OWNER:-0}" = 1 ]; then echo '600:1000'
+    elif [ "${STUB_BAD_PERMS:-0}" = 1 ]; then echo '644:0'
+    else echo '600:0'; fi ;;
   */root/.ssh|*/etc/wireguard) echo '700:0' ;;
   *) exec /usr/bin/stat "$@" ;;
 esac
@@ -259,6 +261,56 @@ assert ids["updates:apt-simulation"]["status"]=="WARNING", ids["updates:apt-simu
 assert ids["network:dns"]["status"]=="WARNING", ids["network:dns"]
 assert ids["permissions:ssh-host-private-key"]["status"]=="WARNING", ids["permissions:ssh-host-private-key"]
 print("PASS: permissive firewall conflict, pending updates, DNS failure, and insecure key-mode fixtures")
+PY
+
+# Sensitive-path ownership, symlink, and absence must be distinguished.
+FS_OWNER="$TMP/owner-rootfs"
+cp -a "$FS" "$FS_OWNER"
+set +e
+WOW_AUDIT_ROOT="$FS_OWNER" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop STUB_BAD_OWNER=1 PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/owner.json" 2>"$TMP/owner.log"
+OWNER_RC=$?
+set -e
+[[ "$OWNER_RC" -eq 2 ]] || fail "bad-owner fixture must return development exit 2"
+python3 - "$TMP/owner.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["permissions:ssh-host-private-key"]["status"]=="WARNING", ids["permissions:ssh-host-private-key"]
+print("PASS: non-root ownership on sensitive key path is reported")
+PY
+
+FS_LINK="$TMP/symlink-rootfs"
+cp -a "$FS" "$FS_LINK"
+rm -rf "$FS_LINK/etc/wireguard"
+ln -s /tmp/wow-test-target "$FS_LINK/etc/wireguard"
+set +e
+WOW_AUDIT_ROOT="$FS_LINK" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/symlink.json" 2>"$TMP/symlink.log"
+LINK_RC=$?
+set -e
+[[ "$LINK_RC" -eq 2 ]] || fail "symlink fixture must return development exit 2"
+python3 - "$TMP/symlink.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["permissions:wireguard-directory"]["status"]=="WARNING", ids["permissions:wireguard-directory"]
+assert "symlink" in ids["permissions:wireguard-directory"]["detail"], ids["permissions:wireguard-directory"]
+print("PASS: sensitive directory symlink is reported as WARNING")
+PY
+
+FS_ABSENT="$TMP/absent-rootfs"
+cp -a "$FS" "$FS_ABSENT"
+rm -f "$FS_ABSENT/etc/ssh/ssh_host_rsa_key"
+set +e
+WOW_AUDIT_ROOT="$FS_ABSENT" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/absent.json" 2>"$TMP/absent.log"
+ABSENT_RC=$?
+set -e
+[[ "$ABSENT_RC" -eq 2 ]] || fail "absent-path fixture must return development exit 2"
+python3 - "$TMP/absent.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["permissions:ssh-host-private-key-rsa"]["status"]=="SKIPPED", ids["permissions:ssh-host-private-key-rsa"]
+print("PASS: absent optional SSH host key is reported as SKIPPED")
 PY
 
 # nftables three-state parser: partial and failed parses must never yield firewall PASS.
