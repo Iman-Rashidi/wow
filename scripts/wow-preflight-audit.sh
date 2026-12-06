@@ -250,6 +250,11 @@ if has nft; then
       }
     ')"
     IFS='|' read -r NFT_PARSE_STATE NFT_INPUT_COUNT NFT_DROP_COUNT NFT_ACCEPT_COUNT NFT_PARTIAL_COUNT <<< "$NFT_PARSE"
+    # Until every nftables family, referenced chain, set/map and packet path
+    # is semantically evaluated, a non-empty ruleset is never sufficient for PASS.
+    # The parser below remains diagnostic only.
+    FW_UNKNOWN_POLICY=true
+    FW_DETAILS+=("nft=non-empty-ruleset-semantic-analysis-not-implemented")
     case "$NFT_PARSE_STATE" in
       parsed-completely)
         if ((NFT_INPUT_COUNT>0 && NFT_DROP_COUNT==NFT_INPUT_COUNT && NFT_ACCEPT_COUNT==0)); then
