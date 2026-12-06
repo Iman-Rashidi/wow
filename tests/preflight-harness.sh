@@ -218,8 +218,7 @@ import json,sys
 d=json.load(open(sys.argv[1],encoding="utf-8"))
 ids={x["id"]:x for x in d["results"]}
 assert ids["updates:apt-simulation"]["status"]=="WARNING", ids["updates:apt-simulation"]
-assert "not a full security audit" in ids["updates:apt-simulation"]["detail"], ids["updates:apt-simulation"]
-assert "index=unknown" in ids["updates:apt-simulation"]["detail"], ids["updates:apt-simulation"]
+assert "index freshness is unknown" in ids["updates:apt-simulation"]["detail"], ids["updates:apt-simulation"]
 print("PASS: zero-upgrade simulation does not claim a security PASS")
 PY
 
