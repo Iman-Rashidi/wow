@@ -114,10 +114,10 @@ if has ip; then
   ADDR6="$(ip -o -6 addr show scope global 2>/dev/null | awk '{print $4}' | paste -sd ',' -)"
   ROUTE4="$(ip -4 route show default 2>/dev/null | head -n 1)"
   ROUTE6="$(ip -6 route show default 2>/dev/null | head -n 1)"
-  [[ -n "$ADDR4" ]] && record "network" "PASS" "network:ipv4-address" "global-scope IPv4 address(es)=$ADDR4 (reachability not proven)" || record "network" "WARNING" "network:ipv4-address" "no global-scope IPv4 address detected"
-  [[ -n "$ADDR6" ]] && record "network" "PASS" "network:ipv6-address" "global-scope IPv6 address(es)=$ADDR6 (reachability not proven)" || record "network" "WARNING" "network:ipv6-address" "no global-scope IPv6 address detected"
-  [[ -n "$ROUTE4" ]] && record "network" "PASS" "network:ipv4-route" "default route present" || record "network" "WARNING" "network:ipv4-route" "no IPv4 default route"
-  [[ -n "$ROUTE6" ]] && record "network" "PASS" "network:ipv6-route" "default route present" || record "network" "WARNING" "network:ipv6-route" "no IPv6 default route; IPv6 leak prevention still requires client-side testing"
+  if [[ -n "$ADDR4" ]]; then record "network" "PASS" "network:ipv4-address" "global-scope IPv4 address(es)=$ADDR4 (reachability not proven)"; else record "network" "WARNING" "network:ipv4-address" "no global-scope IPv4 address detected"; fi
+  if [[ -n "$ADDR6" ]]; then record "network" "PASS" "network:ipv6-address" "global-scope IPv6 address(es)=$ADDR6 (reachability not proven)"; else record "network" "WARNING" "network:ipv6-address" "no global-scope IPv6 address detected"; fi
+  if [[ -n "$ROUTE4" ]]; then record "network" "PASS" "network:ipv4-route" "default route present"; else record "network" "WARNING" "network:ipv4-route" "no IPv4 default route"; fi
+  if [[ -n "$ROUTE6" ]]; then record "network" "PASS" "network:ipv6-route" "default route present"; else record "network" "WARNING" "network:ipv6-route" "no IPv6 default route; IPv6 leak prevention still requires client-side testing"; fi
 else
   for id in ipv4-address ipv6-address ipv4-route ipv6-route; do record "network" "SKIPPED" "network:$id" "iproute2 command unavailable"; done
 fi
@@ -233,9 +233,11 @@ if [[ -f "$SSHD_CONFIG" ]]; then
     else record "services" "WARNING" "ssh:config-permissions" "sshd_config ownership/mode needs review (metadata=$SSH_META)"; fi
   else record "services" "SKIPPED" "ssh:config-permissions" "stat unavailable"; fi
   if has sshd && is_root; then
-    SSH_TEST="$(sshd -t -f "$SSHD_CONFIG" 2>&1)"; SSH_RC=$?
-    if ((SSH_RC==0)); then record "services" "PASS" "ssh:config-syntax" "sshd configuration syntax valid"
-    else record "services" "WARNING" "ssh:config-syntax" "sshd -t reported configuration errors"; fi
+    if sshd -t -f "$SSHD_CONFIG" >/dev/null 2>&1; then
+      record "services" "PASS" "ssh:config-syntax" "sshd configuration syntax valid"
+    else
+      record "services" "WARNING" "ssh:config-syntax" "sshd -t reported configuration errors"
+    fi
   else record "services" "SKIPPED" "ssh:config-syntax" "sshd unavailable or root required"; fi
 else record "services" "WARNING" "ssh:config" "sshd_config not found; SSH may be absent or configured elsewhere"; fi
 
