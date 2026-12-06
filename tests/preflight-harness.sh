@@ -6,8 +6,9 @@ SCRIPT="$ROOT/scripts/wow-preflight-audit.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 STUB="$TMP/bin"
+UTIL="$TMP/util"
 FS="$TMP/rootfs"
-mkdir -p "$STUB" "$FS/etc/ssh" "$FS/etc/default" "$FS/proc" "$FS/run/systemd/system" "$FS/var/lib/apt/lists"
+mkdir -p "$STUB" "$UTIL" "$FS/etc/ssh" "$FS/etc/default" "$FS/proc" "$FS/run/systemd/system" "$FS/var/lib/apt/lists"
 printf 'IPV6=yes\n' > "$FS/etc/default/ufw"
 cat > "$FS/etc/os-release" <<'EOF'
 ID=ubuntu
@@ -25,13 +26,48 @@ pass() { printf 'PASS: %s\n' "$*"; }
 bash -n "$SCRIPT" || fail "bash -n"
 pass "bash syntax"
 
+cat > "$STUB/id" <<'EOF'
+#!/bin/sh
+[ "$1" = -u ] || exit 2
+printf '%s\n' "${STUB_EUID:-1000}"
+EOF
+cat > "$STUB/uname" <<'EOF'
+#!/bin/sh
+[ "$1" = -m ] || exit 2
+echo x86_64
+EOF
+cat > "$STUB/nproc" <<'EOF'
+#!/bin/sh
+echo 2
+EOF
+cat > "$STUB/df" <<'EOF'
+#!/bin/sh
+printf '%s\n' 'Filesystem 1024-blocks Used Available Capacity Mounted on' 'fixture 20000 1000 19000 5% /'
+EOF
+cat > "$STUB/free" <<'EOF'
+#!/bin/sh
+printf '%s\n' '               total        used        free      shared  buff/cache   available' 'Mem: 1000000 1000 999000 0 0 999000' 'Swap: 0 0 0'
+EOF
+for util in awk sed grep paste cut tr head find python3 bash; do
+  target="$(command -v "$util")"
+  [ -n "$target" ] || fail "required harness utility unavailable: $util"
+  ln -s "$target" "$UTIL/$util"
+done
+
 cat > "$STUB/systemctl" <<'EOF'
 #!/bin/sh
 case "$1" in
   is-system-running)
-    printf '%s\n' "${STUB_SYSTEMD_STATE:-running}"
-    [ "${STUB_SYSTEMD_STATE:-running}" = degraded ] && exit 1
-    exit 0 ;;
+    case "${STUB_SYSTEMD_STATE:-running}" in
+      degraded) echo degraded; exit 1 ;;
+      starting) echo starting; exit 2 ;;
+      stopping) echo stopping; exit 4 ;;
+      offline) echo offline; exit 5 ;;
+      unknown) echo unknown; exit 6 ;;
+      multiline) printf 'running\nunknown\n'; exit 0 ;;
+      running_bad_rc) echo running; exit 1 ;;
+      *) echo running; exit 0 ;;
+    esac ;;
   list-units) printf 'ssh.service loaded active running OpenSSH\n'; exit 0 ;;
   *) exit 0 ;;
 esac
@@ -218,6 +254,22 @@ assert ids["updates:unattended-policy"]["status"]=="SKIPPED"
 print("PASS: JSON schema, Systemd degraded state, independent inventory, firewall needs-root aggregation, updates read-only gate")
 PY
 
+# Systemd output must be exactly one state token; inconsistent rc cannot pass.
+for state in multiline running_bad_rc; do
+  set +e
+  STUB_SYSTEMD_STATE="$state" WOW_AUDIT_ROOT="$FS" PATH="$STUB:$UTIL" bash "$SCRIPT" --json >"$TMP/systemd-$state.json" 2>"$TMP/systemd-$state.log"
+  SD_RC=$?
+  set -e
+  [[ "$SD_RC" -eq 2 ]] || fail "systemd $state fixture must retain development exit 2"
+  python3 - "$TMP/systemd-$state.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["critical:systemd"]["status"]=="WARNING", ids["critical:systemd"]
+print("PASS: malformed or exit-inconsistent systemd state cannot produce PASS")
+PY
+done
+
 # Critical failures must not abort independent inventory.
 grep -q 'critical:root' "$TMP/out.log" || fail "root gate record missing"
 grep -q 'system:memory' "$TMP/out.log" || fail "memory inventory did not continue after critical gate"
@@ -367,7 +419,7 @@ case "$path" in
     elif [ "${STUB_BAD_PERMS:-0}" = 1 ]; then echo '644:0'
     else echo '600:0'; fi ;;
   */root/.ssh|*/etc/wireguard) echo '700:0' ;;
-  *) exec /usr/bin/stat "$@" ;;
+  *) echo "600:0" ;;
 esac
 EOF
 chmod +x "$ROOT_STUB"/*
@@ -399,7 +451,7 @@ for item in "$STUB"/*; do
   ln -s "$item" "$STUB_NO_IPV6/$name"
 done
 set +e
-STUB_IPV6_ADDR=1 STUB_IPV6_ROUTE=default STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop WOW_AUDIT_ROOT="$FS" PATH="$ROOT_STUB:$STUB_NO_IPV6:/usr/bin:/bin" bash "$SCRIPT" --json >"$TMP/ipv6-no-backend.json" 2>"$TMP/ipv6-no-backend.log"
+STUB_IPV6_ADDR=1 STUB_IPV6_ROUTE=default STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop WOW_AUDIT_ROOT="$FS" PATH="$ROOT_STUB:$STUB_NO_IPV6:"$UTIL" bash "$SCRIPT" --json >"$TMP/ipv6-no-backend.json" 2>"$TMP/ipv6-no-backend.log"
 IPV6_BACKEND_RC=$?
 set -e
 [[ "$IPV6_BACKEND_RC" -eq 2 ]] || fail "missing IPv6 firewall backend fixture must return development exit 2"
