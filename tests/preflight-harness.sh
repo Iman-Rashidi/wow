@@ -88,12 +88,11 @@ fi
 EOF
 cat > "$STUB/firewall-cmd" <<'EOF'
 #!/bin/sh
-if [ "${STUB_FIREWALLD_MODE:-inactive}" = running ]; then
-  echo 'running'
-  exit 0
-fi
-echo 'not running' >&2
-exit 1
+case "${STUB_FIREWALLD_MODE:-inactive}" in
+  running) echo 'running'; exit 0 ;;
+  unknown) echo 'firewalld state query failed unexpectedly' >&2; exit 2 ;;
+  *) echo 'not running' >&2; exit 1 ;;
+esac
 EOF
 cat > "$STUB/nft" <<'EOF'
 #!/bin/sh
@@ -645,6 +644,22 @@ assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
 assert "firewalld=running-zone-policy-not-fully-parsed" in ids["fw:effective"]["detail"]
 assert "INPUT-DROP" in ids["fw:effective"]["detail"], ids["fw:effective"]
 print("PASS: unknown firewalld zone policy overrides restrictive iptables evidence")
+PY
+
+# Unknown firewalld daemon state must override restrictive iptables evidence.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop STUB_FIREWALLD_MODE=unknown PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-firewalld-unknown.json" 2>"$TMP/fw-firewalld-unknown.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "unknown firewalld state fixture must return development exit 2"
+python3 - "$TMP/fw-firewalld-unknown.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "firewalld=unknown-state" in ids["fw:effective"]["detail"], ids["fw:effective"]
+assert "INPUT-DROP" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: unknown firewalld state overrides restrictive iptables evidence")
 PY
 
 printf 'ALL HARNESS TESTS PASSED\n'
