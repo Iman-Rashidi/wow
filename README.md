@@ -66,3 +66,6 @@ Latest validation: GitHub Actions Run #174 / ID `47602810691` on commit `080e751
 
 
 Latest Firewall validation: GitHub Actions Run #177 / ID `47602895411` passed Bash syntax, ShellCheck, offline regression harness, and Ubuntu 24.04 read-only runner smoke. A new fail-closed guard prevents active UFW default-deny configurations with explicit inbound ALLOW/LIMIT rules from producing firewall PASS until those rules are semantically reviewed. This remains conservative evidence handling, not complete firewall analysis.
+
+
+Systemd state matrix completion: GitHub Actions Run #180 / ID `47602994630` passed Bash syntax, ShellCheck, offline regression harness, and Ubuntu 24.04 read-only runner smoke. Tests cover degraded, starting, stopping, initializing, maintenance, unknown, offline, malformed multi-line output, inconsistent exit code, and missing systemd runtime directory. This closes the Systemd state-classification regression task only; Preflight remains NOT_READY.
