@@ -190,17 +190,63 @@ if has nft; then
   elif ((NFT_RC!=0)); then FW_UNKNOWN_STATE=true; FW_DETAILS+=("nft=unknown-state")
   elif [[ -n "$NFT_OUT" ]]; then
     FW_RULESET=true
-    # Deliberately conservative text parser: count input base chains and policies.
-    NFT_INPUT="$(printf '%s\n' "$NFT_OUT" | awk '
-      /^[[:space:]]*chain[[:space:]]+input[[:space:]]*\{/ {inside=1; depth=1; next}
-      inside { if ($0 ~ /\{/) depth++; if ($0 ~ /\}/) depth--; if ($0 ~ /policy[[:space:]]+(drop|reject)/) d++; if ($0 ~ /policy[[:space:]]+accept/) a++; if (depth<=0) inside=0 }
-      END {print d+0, a+0}
+    # Three-state text parser for visible base chains with hook input.
+    # Braces inside quoted strings are a known limitation; this is not full nft semantics.
+    NFT_PARSE="$(printf '%s\\n' "$NFT_OUT" | awk '
+      BEGIN { in_chain=0; depth=0; input_count=0; drop_count=0; accept_count=0; partial_count=0; failed=0 }
+      {
+        line=$0
+        if (!in_chain && line ~ /^[[:space:]]*chain[[:space:]]+[[:alnum:]_.:-]+[[:space:]]*\\{/) {
+          in_chain=1; depth=1; has_input=0; policy=""; next
+        }
+        if (in_chain) {
+          opens=gsub(/\\{/, "{", line)
+          closes=gsub(/\\}/, "}", line)
+          if (line ~ /hook[[:space:]]+input([[:space:]]|$)/) has_input=1
+          if (match(line, /policy[[:space:]]+(drop|reject|accept)/)) {
+            policy=substr(line, RSTART, RLENGTH)
+            sub(/^.*policy[[:space:]]+/, "", policy)
+            sub(/[[:space:]].*$/, "", policy)
+          }
+          depth += opens - closes
+          if (depth < 0) failed=1
+          if (depth == 0) {
+            if (has_input) {
+              input_count++
+              if (policy=="drop" || policy=="reject") drop_count++
+              else if (policy=="accept") accept_count++
+              else partial_count++
+            }
+            in_chain=0
+          }
+        }
+      }
+      END {
+        if (failed || in_chain) print "parse-failed|" input_count "|" drop_count "|" accept_count "|" partial_count
+        else if (input_count==0 || partial_count>0) print "parsed-partially|" input_count "|" drop_count "|" accept_count "|" partial_count
+        else print "parsed-completely|" input_count "|" drop_count "|" accept_count "|" partial_count
+      }
     ')"
-    read -r ND NA <<< "$NFT_INPUT"
-    if ((ND>0 && NA==0)); then FW_RESTRICTIVE=true; FW_DETAILS+=("nft=input-base-chain-policy-drop-or-reject")
-    elif ((NA>0 && ND>0)); then FW_CONFLICT=true; FW_DETAILS+=("nft=mixed-input-base-chain-policies")
-    elif ((NA>0)); then FW_CONFLICT=true; FW_DETAILS+=("nft=input-base-chain-policy-accept")
-    else FW_UNKNOWN_POLICY=true; FW_DETAILS+=("nft=ruleset-present-input-policy-not-parsed"); fi
+    IFS='|' read -r NFT_PARSE_STATE NFT_INPUT_COUNT NFT_DROP_COUNT NFT_ACCEPT_COUNT NFT_PARTIAL_COUNT <<< "$NFT_PARSE"
+    case "$NFT_PARSE_STATE" in
+      parsed-completely)
+        if ((NFT_INPUT_COUNT>0 && NFT_DROP_COUNT==NFT_INPUT_COUNT && NFT_ACCEPT_COUNT==0)); then
+          FW_RESTRICTIVE=true; FW_DETAILS+=("nft=parsed-completely-all-input-chains-restrictive")
+        elif ((NFT_ACCEPT_COUNT>0 && NFT_DROP_COUNT>0)); then
+          FW_CONFLICT=true; FW_DETAILS+=("nft=parsed-completely-mixed-input-policies")
+        elif ((NFT_ACCEPT_COUNT>0)); then
+          FW_CONFLICT=true; FW_DETAILS+=("nft=parsed-completely-input-accept-policy")
+        else
+          FW_UNKNOWN_POLICY=true; FW_DETAILS+=("nft=parsed-completely-no-restrictive-input-policy")
+        fi
+        ;;
+      parsed-partially)
+        FW_UNKNOWN_POLICY=true; FW_DETAILS+=("nft=parsed-partially-input-chain-policy-unknown")
+        ;;
+      *)
+        FW_UNKNOWN_STATE=true; FW_DETAILS+=("nft=parse-failed")
+        ;;
+    esac
   else FW_DETAILS+=("nft=empty-ruleset"); fi
 fi
 
