@@ -203,9 +203,9 @@ if has nft; then
           opens=gsub(/\\{/, "{", line)
           closes=gsub(/\\}/, "}", line)
           if (line ~ /hook[[:space:]]+input([[:space:]]|$)/) has_input=1
-          if (line ~ /policy[[:space:]]+drop([;[:space:]]|$)/) policy="drop"
-          else if (line ~ /policy[[:space:]]+reject([;[:space:]]|$)/) policy="reject"
-          else if (line ~ /policy[[:space:]]+accept([;[:space:]]|$)/) policy="accept"
+          if (line ~ /policy[[:space:]]+drop/) policy="drop"
+          else if (line ~ /policy[[:space:]]+reject/) policy="reject"
+          else if (line ~ /policy[[:space:]]+accept/) policy="accept"
           depth += opens - closes
           if (depth < 0) failed=1
           if (depth == 0) {
