@@ -127,8 +127,12 @@ if has ip; then
   ROUTE6="$(ip -6 route show default 2>/dev/null | head -n 1)"
   if [[ -n "$ADDR4" ]]; then record "network" "PASS" "network:ipv4-address" "global-scope IPv4 address(es)=$ADDR4 (reachability not proven)"; else record "network" "WARNING" "network:ipv4-address" "no global-scope IPv4 address detected"; fi
   if [[ -n "$ADDR6" ]]; then record "network" "PASS" "network:ipv6-address" "global-scope IPv6 address(es)=$ADDR6 (reachability not proven)"; else record "network" "WARNING" "network:ipv6-address" "no global-scope IPv6 address detected"; fi
-  if [[ -n "$ROUTE4" ]]; then record "network" "PASS" "network:ipv4-route" "default route present"; else record "network" "WARNING" "network:ipv4-route" "no IPv4 default route"; fi
-  if [[ -n "$ROUTE6" ]]; then record "network" "PASS" "network:ipv6-route" "default route present"; else record "network" "WARNING" "network:ipv6-route" "no IPv6 default route; IPv6 leak prevention still requires client-side testing"; fi
+  if [[ "$ROUTE4" =~ ^default([[:space:]]|$) ]]; then record "network" "PASS" "network:ipv4-route" "default route present"
+  elif [[ -z "$ROUTE4" ]]; then record "network" "WARNING" "network:ipv4-route" "no IPv4 default route"
+  else record "network" "WARNING" "network:ipv4-route" "IPv4 route output not recognized; route state is unknown"; fi
+  if [[ "$ROUTE6" =~ ^default([[:space:]]|$) ]]; then record "network" "PASS" "network:ipv6-route" "default route present"
+  elif [[ -z "$ROUTE6" ]]; then record "network" "WARNING" "network:ipv6-route" "no IPv6 default route; IPv6 leak prevention still requires client-side testing"
+  else record "network" "WARNING" "network:ipv6-route" "IPv6 route output not recognized; route state is unknown"; fi
 else
   for id in ipv4-address ipv6-address ipv4-route ipv6-route; do record "network" "SKIPPED" "network:$id" "iproute2 command unavailable"; done
 fi
