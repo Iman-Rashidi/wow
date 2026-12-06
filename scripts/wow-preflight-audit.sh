@@ -324,7 +324,7 @@ fi
 
 FW_SUMMARY="${FW_DETAILS[*]:-no-firewall-tool-detected}"
 if [[ "$FW_TOOLING" == false ]]; then record "firewall" "WARNING" "fw:effective" "no supported firewall inspection tool found"
-elif [[ "$FW_NEEDS_ROOT" == true && "$FW_RESTRICTIVE" == false && "$FW_RUNNING" == false && "$FW_RULESET" == false ]]; then record "firewall" "SKIPPED" "fw:effective" "all available backend evidence requires root; $FW_SUMMARY"
+elif [[ "$FW_NEEDS_ROOT" == true && "$FW_UNKNOWN_STATE" == false && "$FW_UNKNOWN_POLICY" == false && "$FW_CONFLICT" == false && "$FW_RESTRICTIVE" == false && "$FW_RUNNING" == false && "$FW_RULESET" == false ]]; then record "firewall" "SKIPPED" "fw:effective" "all available backend evidence requires root and no unknown/conflicting backend state was observed; $FW_SUMMARY"
 elif [[ "$FW_UNKNOWN_STATE" == true ]]; then record "firewall" "WARNING" "fw:effective" "backend state could not be established; $FW_SUMMARY"
 elif [[ "$FW_UNKNOWN_POLICY" == true ]]; then record "firewall" "WARNING" "fw:effective" "active/present backend policy is not fully understood; $FW_SUMMARY"
 elif [[ "$FW_CONFLICT" == true ]]; then record "firewall" "WARNING" "fw:effective" "potential permissive or conflicting backend policy; $FW_SUMMARY"
