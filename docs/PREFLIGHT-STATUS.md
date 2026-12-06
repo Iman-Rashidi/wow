@@ -12,7 +12,7 @@
 - Hardware inventory: MemAvailable, CPU count, swap, root filesystem capacity. RAM target: at least 1024 MiB. Root filesystem: at least 10240 MB PASS; 2048–10239 MB WARNING; below 2048 MB BLOCKED.
 - Network inventory: global-scope IPv4/IPv6 addresses, default routes, resolver lookup, bounded HTTPS/TCP 443 probe, local TCP/UDP listeners.
 - Explicit warnings that global-scope addressing is not proof of public reachability and server-side checks do not prove client DNS/IPv6 leak protection.
-- Conservative firewall evidence aggregation across UFW, firewalld, nftables, iptables and ip6tables. Mixed, unknown, permission-limited, or partially parsed evidence cannot produce a clean PASS.
+- Conservative first-pass firewall evidence aggregation across UFW, firewalld, nftables, iptables and ip6tables. Unknown, permission-limited, partially parsed, or rule-bearing but semantically unreviewed evidence cannot produce a clean PASS.
 - Service inventory, SSH configuration permission/syntax checks where safely available.
 - APT simulation only; no package index refresh or package installation.
 - Selected sensitive-path ownership/mode checks without reading private-key contents.
@@ -23,15 +23,16 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#78 / run ID 47599092843** on commit `08a085e8b34e89b11160ceeb2606b4f2c3357ee6`.
+Latest verified successful GitHub Actions run: **#88 / run ID 47599427805** on commit `e4c38ad96eee2af9ff834c3fda6f4c928b05bd68`.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
 - Offline harness: PASS; output ended with `ALL HARNESS TESTS PASSED`.
-- Covered cases include Systemd running/degraded, critical-gate continuation, IPv4 fixture detection, firewall needs-root aggregation, restrictive nftables DROP evidence, nftables partial/failed parser states, multiple input chains (all DROP and mixed DROP/ACCEPT), F16 root-limited visibility, firewalld running with unknown zone policy, permissive UFW conflict, APT pending-upgrade simulation, DNS failure, SSH config mode 0644 acceptance, protected-path modes, JSON output, and static mutation-pattern scan.
-- The multi-chain fixture deliberately expects aggregate WARNING when iptables/ip6tables are unreadable, even if nftables input chains are restrictive. This verifies the conservative F16 rule rather than manufacturing a PASS.
+- Existing cases still pass: Systemd states, critical-gate continuation, root-limited firewall visibility, restrictive nftables policy evidence, partial/failed parser states, multi-input chains, firewalld unknown zone policy, UFW conflict, APT simulation, DNS failure, permissions, JSON output, and static mutation-pattern scan.
+- New regression cases: an nftables input chain with default DROP plus an `accept` verdict is classified as partially understood; iptables default DROP plus any `-A INPUT` rule is not treated as proven restrictive. Both cases correctly prevent firewall PASS.
+- The parser remains intentionally conservative. It does not semantically validate all rule expressions, jumps/gotos, sets, NAT, tables, interfaces, address/port scopes, or packet paths. A restrictive default policy is evidence, not proof of a secure effective firewall.
 
-Runs #70, #72, #74, and #76 failed while the harness expectations/fixtures were being corrected. The current head's Run #78 is the first verified successful run after those additions.
+Runs #82 and #86 failed during intermediate parser edits (including a shell-quoting regression); Run #88 is the first verified successful run after the latest firewall changes.
 
 This is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on the user's VPS.
 ## Strict read-only boundaries
@@ -42,7 +43,7 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 
 ## Known limitations — not production-ready
 
-- Firewall F1–F16 has **not yet been fully ported**. Current code is a conservative first-pass aggregation, not the complete reviewed three-state nftables parser and backend evidence model. It does not semantically evaluate all nftables/iptables chains, jumps, sets, NAT, tables, or packet paths. firewalld zone policy is not fully parsed. A firewall PASS means only that restrictive evidence was observed, not that every ingress path is secure.
+- Firewall F1–F16 has **not yet been fully ported**. The current nftables parser is a limited text parser. It now refuses a clean PASS when an input chain contains unreviewed ACCEPT/jump/goto/vmap/queue/return verdicts, and iptables/ip6tables INPUT rules cause WARNING until semantically reviewed. It still does not fully evaluate all tables, base chains, jumps, sets, NAT, interface/address/port scopes, connection tracking, flowtables, bridge families, or effective packet paths. firewalld zone policy is not fully parsed. A firewall PASS remains only limited evidence, not proof that every ingress path is secure.
 - Updates U1–U5 has **not yet been fully ported**. Current code estimates package-index freshness and runs an APT simulation. The unattended-upgrade policy is intentionally skipped under the strict read-only contract; package-list policy parsing and all original U1–U5 edge cases still need implementation/review.
 - UDP reachability cannot be proven from local socket inventory; provider-side or remote endpoint testing is still required.
 - DNS resolver success does not prove resistance to DNS interception or client DNS leak protection.
@@ -55,7 +56,7 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 
 ## Remaining release gates
 
-1. Complete static review and full port of Firewall F1–F16. The current multi-chain, root-limited visibility, and firewalld uncertainty fixtures passed in CI Run #78; remaining backend conflict cases and full semantic/packet-path limitations still need review.
+1. Complete static review and full port of Firewall F1–F16. CI Run #88 adds regression coverage for nftables ACCEPT verdicts and iptables DROP with unreviewed INPUT rules; remaining backend conflict cases and full semantic/packet-path limitations still need review.
 2. Port Updates U1–U5 completely, preserving freshness/clock-skew handling, unattended-policy semantics, package-name validation, and non-root APT simulation behavior without compromising read-only guarantees.
 3. Expand permissions fixtures for ownership, mode, symlink, and absent-path cases.
 4. Add IPv4/IPv6 route and DNS failure fixtures.
