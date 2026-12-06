@@ -1,0 +1,32 @@
+name: Validate WOW Peer Registry
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "peers/**"
+      - "scripts/validate-peers.py"
+      - ".github/workflows/validate-peers.yml"
+  pull_request:
+    paths:
+      - "peers/**"
+      - "scripts/validate-peers.py"
+      - ".github/workflows/validate-peers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-wow-peer-registry
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate peer registry
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate peer records
+        run: python3 scripts/validate-peers.py
