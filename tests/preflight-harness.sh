@@ -7,7 +7,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 STUB="$TMP/bin"
 FS="$TMP/rootfs"
-mkdir -p "$STUB" "$FS/etc/ssh" "$FS/proc" "$FS/run/systemd/system" "$FS/var/lib/apt/lists"
+mkdir -p "$STUB" "$FS/etc/ssh" "$FS/etc/default" "$FS/proc" "$FS/run/systemd/system" "$FS/var/lib/apt/lists"
+printf 'IPV6=yes\n' > "$FS/etc/default/ufw"
 cat > "$FS/etc/os-release" <<'EOF'
 ID=ubuntu
 VERSION_ID="24.04"
@@ -372,6 +373,23 @@ esac
 EOF
 chmod +x "$ROOT_STUB"/*
 
+# UFW default-deny without explicit IPv6 enablement must not produce firewall PASS.
+FS_UFW_NOIPV6="$TMP/ufw-no-ipv6-rootfs"
+cp -a "$FS" "$FS_UFW_NOIPV6"
+printf 'IPV6=no\n' > "$FS_UFW_NOIPV6/etc/default/ufw"
+set +e
+WOW_AUDIT_ROOT="$FS_UFW_NOIPV6" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/ufw-no-ipv6.json" 2>"$TMP/ufw-no-ipv6.log"
+UFW_IPV6_RC=$?
+set -e
+[[ "$UFW_IPV6_RC" -eq 2 ]] || fail "UFW IPv6-disabled fixture must return development exit 2"
+python3 - "$TMP/ufw-no-ipv6.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "ipv6-config-unverified-or-disabled" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: UFW default-deny with IPv6 disabled/unverified cannot produce firewall PASS")
+PY
 
 set +e
 WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
