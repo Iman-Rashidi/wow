@@ -61,7 +61,9 @@ def validate_peer(path):
     if interface.version != 4 or interface.network.prefixlen != 32:
         raise ValueError("vpn_ip must be an IPv4 /32 address")
     if interface.ip not in ALLOWED_NETWORK or interface.ip in {
-        ALLOWED_NETWORK.network_address, ALLOWED_NETWORK.broadcast_address
+        ALLOWED_NETWORK.network_address,
+        ipaddress.ip_address("10.77.0.1"),
+        ALLOWED_NETWORK.broadcast_address
     }:
         raise ValueError("vpn_ip must be a usable address inside 10.77.0.0/24")
 
@@ -69,7 +71,7 @@ def validate_peer(path):
 
 
 def main():
-    paths = sorted(glob.glob("peers/*.json"))
+    paths = sorted(p for p in glob.glob("peers/*.json") if p != "peers/schema.json")
     if not paths:
         print("PASS: no peer records yet; registry is empty")
         return 0
