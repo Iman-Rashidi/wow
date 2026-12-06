@@ -180,9 +180,13 @@ if has ufw; then
   elif ((UFW_RC!=0)); then FW_UNKNOWN_STATE=true; FW_DETAILS+=("ufw=unknown-state")
   elif printf '%s' "$UFW_OUT" | grep -Eqi '^Status: active'; then
     FW_RUNNING=true
-    if printf '%s' "$UFW_OUT" | grep -Eqi 'Default: deny \(incoming\)'; then
+    if printf '%s' "$UFW_OUT" | grep -Eqi 'Default: deny \\(incoming\\)'; then
       UFW_IPV6_CONFIG="$(root_path /etc/default/ufw)"
-      if [[ -r "$UFW_IPV6_CONFIG" ]] && grep -Eq '^[[:space:]]*IPV6[[:space:]]*=[[:space:]]*yes([[:space:]]*#.*)?
+      if [[ -r "$UFW_IPV6_CONFIG" ]] && grep -qx 'IPV6=yes' "$UFW_IPV6_CONFIG"; then
+        FW_RESTRICTIVE=true; FW_IPV6_POLICY_CONFIRMED=true; FW_DETAILS+=("ufw=active-default-deny-incoming-ipv6-enabled")
+      else
+        FW_RESTRICTIVE=true; FW_UNKNOWN_POLICY=true; FW_DETAILS+=("ufw=active-default-deny-ipv6-config-unverified-or-disabled")
+      fi
     elif printf '%s' "$UFW_OUT" | grep -Eqi 'Default: allow \(incoming\)'; then FW_CONFLICT=true; FW_DETAILS+=("ufw=active-default-allow-incoming")
     else FW_UNKNOWN_POLICY=true; FW_DETAILS+=("ufw=active-policy-unknown"); fi
   elif printf '%s' "$UFW_OUT" | grep -Eqi '^Status: inactive'; then FW_DETAILS+=("ufw=inactive")
