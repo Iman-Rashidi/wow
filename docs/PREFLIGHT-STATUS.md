@@ -23,23 +23,25 @@
 
 ## Validation evidence
 
-Latest verified successful GitHub Actions run: **#96 / run ID 47599699854** on commit `8ae7a5d0ab6b846595e0371ac9c8d01f2ed7693b`.
+Latest verified successful GitHub Actions run: **#102 / run ID 47600022952** on commit `c08fdd4a565e5d54188bd5936519e3db00fdca55`.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
 - Offline harness: PASS; output ended with `ALL HARNESS TESTS PASSED`.
 - Firewall regression coverage includes the recoverable F10–F16 requirements: iptables INPUT ACCEPT conflict; nftables ruleset without input hook; all input base chains/mixed policies; firewalld unknown zone policy; unknown backend state priority; three-state parser partial/failed states; and F16 root-limited backend visibility.
 - Additional hardening verifies nftables ACCEPT verdicts and iptables DROP with unreviewed INPUT rules cannot produce clean PASS.
-- Permission regression coverage now includes non-root ownership (WARNING), sensitive-path symlink (WARNING), and absent optional SSH host key (SKIPPED).
+- Permission regression coverage includes non-root ownership (WARNING), sensitive-path symlink (WARNING), and absent optional SSH host key (SKIPPED).
+- New APT regression cases verify that zero-upgrade simulation does not claim security PASS, unrecognized simulation output remains WARNING, and failed simulation is SKIPPED.
+- Run #100 initially failed because a test expected a specific detail string that did not match the implementation's valid unknown-index warning; the assertion was corrected to check the actual conservative outcome. Run #102 is the verified successful rerun.
 - F1–F9 exact original definitions were not present in the recovered project context; do not infer or redefine them. Retrieve the original approved checklist before claiming full F1–F16 completion.
 - Parser remains conservative and incomplete: it does not semantically validate all rule expressions, jumps/gotos, sets, NAT, tables, interfaces, address/port scopes, connection tracking, or packet paths.
 
-Run #96 is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on the user's VPS.
+Run #102 is a CI fixture test on GitHub's Ubuntu 26.04 runner, not a clean Ubuntu 24.04 VM integration test and not a test on a VPS.
 ## Strict read-only boundaries
 
 The audit does not install/update packages, modify firewall rules, change DNS/routes, start/stop/enable services, create users, generate keys, write configuration, or download/execute remote scripts.
 
-The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even a dry-run can have version-specific logging side effects. APT simulation is not a substitute for a full security-update audit.
+The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even a dry-run can have version-specific logging side effects. The harness now verifies conservative handling of zero-upgrade, malformed-output, and failed APT simulations. APT simulation is not a substitute for a full security-update audit.
 
 ## Known limitations — not production-ready
 
@@ -57,7 +59,7 @@ The unattended-upgrades policy check is deliberately reported as `SKIPPED`: even
 ## Remaining release gates
 
 1. Retrieve the exact approved definitions for Firewall F1–F9 (not present in recovered context; do not infer them). Then complete static review and full port of F1–F16. CI Run #92 covers known F10–F16 states plus ACCEPT/jump-rule hardening; full semantic/packet-path limitations remain.
-2. Port Updates U1–U5 completely, preserving freshness/clock-skew handling, unattended-policy semantics, package-name validation, and non-root APT simulation behavior without compromising read-only guarantees.
+2. Recover the exact approved definitions for Updates U1–U5 before claiming full coverage. Current tests cover APT simulation zero-upgrade, malformed-output, failure, and pending-upgrade cases only. Then implement the approved freshness/clock-skew, unattended-policy, package-name, and privilege semantics without compromising read-only guarantees.
 3. Permission fixtures now cover non-root ownership, symlink, and absent optional paths; expand to directory/file-specific ownership and mode edge cases.
 4. Add IPv4/IPv6 route and DNS failure fixtures.
 5. Run the GitHub Actions harness and resolve every failure after each change.
