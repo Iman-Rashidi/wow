@@ -1,169 +1,328 @@
 #!/usr/bin/env bash
 # WOW VPS Preflight Audit
-# Version: 0.1.0-dev
-# Contract: read-only discovery only. This is an incomplete foundation and
-# MUST NOT report READY until all planned phases and tests are implemented.
-
+# Version: 0.2.0-dev
+# Read-only inventory and readiness evidence. No installation or mutation.
 set -uo pipefail
 
-readonly VERSION="0.1.0-dev"
-readonly PHASE_CRITICAL="1 · Critical Gate"
-readonly PHASE_BASELINE="2 · Basic System Inventory"
-
-declare -a REPORT_PHASE=()
-declare -a REPORT_STATUS=()
-declare -a REPORT_ID=()
-declare -a REPORT_DETAIL=()
+readonly VERSION="0.2.0-dev"
+readonly ROOTFS="${WOW_AUDIT_ROOT:-/}"
+readonly MODE="${1:---human}"
+declare -a R_PHASE=() R_STATUS=() R_ID=() R_DETAIL=()
 CRITICAL_FAILURES=0
+WARNINGS=0
+BLOCKED_COUNT=0
+SKIPPED_COUNT=0
+
+root_path() { printf '%s%s' "${ROOTFS%/}" "$1"; }
+has() { command -v "$1" >/dev/null 2>&1; }
+trim() { sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
 
 record() {
   local phase="$1" status="$2" id="$3" detail="$4"
-  REPORT_PHASE+=("$phase")
-  REPORT_STATUS+=("$status")
-  REPORT_ID+=("$id")
-  REPORT_DETAIL+=("$detail")
-  printf '[%-7s] %-28s %s\n' "$status" "$id" "$detail"
-  if [[ "$status" == "BLOCKED" ]]; then
-    CRITICAL_FAILURES=$((CRITICAL_FAILURES + 1))
-  fi
+  case "$status" in PASS|WARNING|BLOCKED|SKIPPED) ;; *) status="WARNING"; detail="internal invalid status; $detail" ;; esac
+  R_PHASE+=("$phase"); R_STATUS+=("$status"); R_ID+=("$id"); R_DETAIL+=("$detail")
+  printf '[%-7s] %-30s %s\n' "$status" "$id" "$detail" >&2
+  case "$status" in
+    BLOCKED) CRITICAL_FAILURES=$((CRITICAL_FAILURES + 1)); BLOCKED_COUNT=$((BLOCKED_COUNT + 1));;
+    WARNING) WARNINGS=$((WARNINGS + 1));;
+    SKIPPED) SKIPPED_COUNT=$((SKIPPED_COUNT + 1));;
+  esac
 }
+section() { printf '\n== %s ==\n' "$1" >&2; }
+is_root() { [[ "$(id -u 2>/dev/null || printf 1)" == 0 ]]; }
+readable() { [[ -r "$(root_path "$1")" ]]; }
 
-section() {
-  printf '\n== %s ==\n' "$1"
-}
-
-check_command() {
-  command -v "$1" >/dev/null 2>&1
-}
-
-section "WOW Preflight Audit $VERSION"
-printf 'Mode: READ-ONLY (no installation or configuration changes)\n'
-printf 'Scope: initial foundation only; full audit is not implemented.\n'
-
-# Phase 1: Critical Gate. A failed gate is recorded, but independent checks
-# continue so the report remains useful.
-section "$PHASE_CRITICAL"
-
-if [[ "$(id -u 2>/dev/null || printf 'unknown')" == "0" ]]; then
-  record "$PHASE_CRITICAL" "PASS" "critical:root" "running with effective UID 0"
-else
-  record "$PHASE_CRITICAL" "BLOCKED" "critical:root" "root privileges are required for the complete VPS audit"
+if [[ "$MODE" != "--human" && "$MODE" != "--json" ]]; then
+  printf 'Usage: %s [--human|--json]\n' "$0" >&2
+  exit 64
 fi
+printf 'WOW Preflight Audit %s | READ-ONLY | no host configuration changes\n' "$VERSION" >&2
 
-if [[ -r /etc/os-release ]]; then
-  # shellcheck disable=SC1091
-  . /etc/os-release
-  OS_ID="${ID:-unknown}"
-  OS_VERSION="${VERSION_ID:-unknown}"
+# 1. Critical gate. Independent inventory continues even when a gate fails.
+section "1. Critical Gate"
+if is_root; then record "critical" "PASS" "critical:root" "effective UID is root"
+else record "critical" "BLOCKED" "critical:root" "root required for complete audit; independent checks will continue"; fi
+
+OS_ID=unknown OS_VERSION=unknown
+if readable /etc/os-release; then
+  # Parse only ID and VERSION_ID; do not source an untrusted file.
+  OS_ID="$(awk -F= '$1=="ID" {gsub(/"/,"",$2); print $2; exit}' "$(root_path /etc/os-release)")"
+  OS_VERSION="$(awk -F= '$1=="VERSION_ID" {gsub(/"/,"",$2); print $2; exit}' "$(root_path /etc/os-release)")"
   case "$OS_ID" in
-    ubuntu|debian)
-      record "$PHASE_CRITICAL" "PASS" "critical:os" "supported family detected: $OS_ID $OS_VERSION"
-      ;;
-    *)
-      record "$PHASE_CRITICAL" "BLOCKED" "critical:os" "unsupported or unverified OS family: $OS_ID $OS_VERSION"
-      ;;
+    ubuntu|debian) record "critical" "PASS" "critical:os" "OS family=$OS_ID version=${OS_VERSION:-unknown}";;
+    *) record "critical" "BLOCKED" "critical:os" "unsupported/unverified OS family=$OS_ID version=${OS_VERSION:-unknown}";;
   esac
-else
-  OS_ID="unknown"
-  OS_VERSION="unknown"
-  record "$PHASE_CRITICAL" "BLOCKED" "critical:os" "/etc/os-release is missing or unreadable"
-fi
+else record "critical" "BLOCKED" "critical:os" "/etc/os-release missing or unreadable"; fi
 
-if check_command systemctl && [[ -d /run/systemd/system ]]; then
-  SD_STATE=""
-  if SD_STATE="$(systemctl is-system-running 2>/dev/null)"; then
-    SD_RC=0
-  else
-    SD_RC=$?
-  fi
-  # Normalize whitespace and reject multi-line/unexpected output.
-  SD_STATE="$(printf '%s' "$SD_STATE" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+if has systemctl && [[ -d "$(root_path /run/systemd/system)" ]]; then
+  SD_OUT="$(systemctl is-system-running 2>&1)"; SD_RC=$?
+  SD_STATE="$(printf '%s\n' "$SD_OUT" | head -n 1 | tr -d '\r' | trim)"
   case "$SD_STATE" in
-    running)
-      record "$PHASE_CRITICAL" "PASS" "critical:systemd" "systemd state is running (exit=$SD_RC)"
-      ;;
-    degraded)
-      record "$PHASE_CRITICAL" "WARNING" "critical:systemd" "systemd is active but degraded (exit=$SD_RC)"
-      ;;
-    starting|stopping)
-      record "$PHASE_CRITICAL" "WARNING" "critical:systemd" "systemd transitional state: $SD_STATE (exit=$SD_RC)"
-      ;;
-    offline)
-      record "$PHASE_CRITICAL" "BLOCKED" "critical:systemd" "systemd reports offline (exit=$SD_RC)"
-      ;;
-    *)
-      record "$PHASE_CRITICAL" "BLOCKED" "critical:systemd" "systemd state is unknown or unrecognized: ${SD_STATE:-empty} (exit=$SD_RC)"
-      ;;
+    running) record "critical" "PASS" "critical:systemd" "systemd running (exit=$SD_RC)";;
+    degraded) record "critical" "WARNING" "critical:systemd" "systemd active but degraded (exit=$SD_RC)";;
+    starting|stopping) record "critical" "WARNING" "critical:systemd" "systemd transitional state=$SD_STATE (exit=$SD_RC)";;
+    offline) record "critical" "BLOCKED" "critical:systemd" "systemd reports offline (exit=$SD_RC)";;
+    *) record "critical" "BLOCKED" "critical:systemd" "unknown systemd state=${SD_STATE:-empty} (exit=$SD_RC)";;
   esac
-elif ! check_command systemctl; then
-  record "$PHASE_CRITICAL" "BLOCKED" "critical:systemd" "systemctl command is unavailable"
+elif ! has systemctl; then record "critical" "BLOCKED" "critical:systemd" "systemctl unavailable"
+else record "critical" "BLOCKED" "critical:systemd" "systemd runtime directory absent"; fi
+
+ARCH="$(uname -m 2>/dev/null || printf unknown)"
+case "$ARCH" in x86_64|aarch64) record "critical" "PASS" "critical:architecture" "architecture=$ARCH";;
+  *) record "critical" "WARNING" "critical:architecture" "unverified architecture=$ARCH";; esac
+
+BASE_MISSING=()
+for c in awk sed grep df free uname id tr head stat find; do has "$c" || BASE_MISSING+=("$c"); done
+if (("${#BASE_MISSING[@]}" == 0)); then record "critical" "PASS" "critical:utilities" "baseline utilities available"
+else record "critical" "WARNING" "critical:utilities" "missing: ${BASE_MISSING[*]}"; fi
+
+# 2. Hardware and filesystem inventory.
+section "2. Hardware"
+MEM_FILE="$(root_path /proc/meminfo)"
+if [[ -r "$MEM_FILE" ]]; then
+  MT="$(awk '/^MemTotal:/ {print $2;exit}' "$MEM_FILE")"
+  MA="$(awk '/^MemAvailable:/ {print $2;exit}' "$MEM_FILE")"
+  if [[ "$MT" =~ ^[0-9]+$ && "$MA" =~ ^[0-9]+$ ]]; then
+    record "hardware" "PASS" "system:memory" "total=$((MT/1024)) MiB; available=$((MA/1024)) MiB"
+  else record "hardware" "WARNING" "system:memory" "MemTotal/MemAvailable not parseable"; fi
+else record "hardware" "SKIPPED" "system:memory" "/proc/meminfo unavailable"; fi
+
+if has nproc && CPU="$(nproc 2>/dev/null)" && [[ "$CPU" =~ ^[0-9]+$ ]] && ((CPU>0)); then
+  record "hardware" "PASS" "system:cpu" "logical CPUs=$CPU"
+else record "hardware" "WARNING" "system:cpu" "CPU count unavailable or invalid"; fi
+
+if has free; then
+  SWAP="$(free -b 2>/dev/null | awk '/^Swap:/ {print $2, $3;exit}')"
+  read -r ST SU <<< "$SWAP"
+  if [[ "$ST" =~ ^[0-9]+$ && "$SU" =~ ^[0-9]+$ ]]; then
+    record "hardware" "PASS" "system:swap" "swap total=$((ST/1048576)) MiB; used=$((SU/1048576)) MiB"
+  else record "hardware" "WARNING" "system:swap" "swap data unavailable"; fi
+else record "hardware" "SKIPPED" "system:swap" "free command unavailable"; fi
+
+if has df; then
+  DL="$(df -Pm "$(root_path /)" 2>/dev/null | awk 'NR==2 {print $2, $4;exit}')"
+  read -r DT DA <<< "$DL"
+  if [[ "$DT" =~ ^[0-9]+$ && "$DA" =~ ^[0-9]+$ ]]; then
+    record "hardware" "PASS" "system:disk" "root filesystem total=${DT} MB; available=${DA} MB"
+  else record "hardware" "WARNING" "system:disk" "root filesystem capacity could not be parsed"; fi
+else record "hardware" "SKIPPED" "system:disk" "df unavailable"; fi
+
+# 3. Network: address scope is not proof of Internet reachability.
+section "3. Network"
+if has ip; then
+  ADDR4="$(ip -o -4 addr show scope global 2>/dev/null | awk '{print $4}' | paste -sd ',' -)"
+  ADDR6="$(ip -o -6 addr show scope global 2>/dev/null | awk '{print $4}' | paste -sd ',' -)"
+  ROUTE4="$(ip -4 route show default 2>/dev/null | head -n 1)"
+  ROUTE6="$(ip -6 route show default 2>/dev/null | head -n 1)"
+  [[ -n "$ADDR4" ]] && record "network" "PASS" "network:ipv4-address" "global-scope IPv4 address(es)=$ADDR4 (reachability not proven)" || record "network" "WARNING" "network:ipv4-address" "no global-scope IPv4 address detected"
+  [[ -n "$ADDR6" ]] && record "network" "PASS" "network:ipv6-address" "global-scope IPv6 address(es)=$ADDR6 (reachability not proven)" || record "network" "WARNING" "network:ipv6-address" "no global-scope IPv6 address detected"
+  [[ -n "$ROUTE4" ]] && record "network" "PASS" "network:ipv4-route" "default route present" || record "network" "WARNING" "network:ipv4-route" "no IPv4 default route"
+  [[ -n "$ROUTE6" ]] && record "network" "PASS" "network:ipv6-route" "default route present" || record "network" "WARNING" "network:ipv6-route" "no IPv6 default route; IPv6 leak prevention still requires client-side testing"
 else
-  record "$PHASE_CRITICAL" "BLOCKED" "critical:systemd" "systemd runtime directory /run/systemd/system is absent"
+  for id in ipv4-address ipv6-address ipv4-route ipv6-route; do record "network" "SKIPPED" "network:$id" "iproute2 command unavailable"; done
 fi
 
-ARCH="$(uname -m 2>/dev/null || printf 'unknown')"
-case "$ARCH" in
-  x86_64|aarch64)
-    record "$PHASE_CRITICAL" "PASS" "critical:architecture" "supported architecture: $ARCH"
-    ;;
-  *)
-    record "$PHASE_CRITICAL" "WARNING" "critical:architecture" "unverified architecture: $ARCH"
-    ;;
-esac
+if has getent; then
+  if getent ahostsv4 example.com >/dev/null 2>&1; then record "network" "PASS" "network:dns" "system resolver returned an IPv4 answer for example.com"
+  else record "network" "WARNING" "network:dns" "system resolver lookup failed"; fi
+else record "network" "SKIPPED" "network:dns" "getent unavailable"; fi
 
-MISSING_TOOLS=()
-for tool in awk sed grep df free uname id tr; do
-  check_command "$tool" || MISSING_TOOLS+=("$tool")
+if has curl; then
+  if curl --silent --show-error --fail --location --max-time 6 --output /dev/null https://example.com 2>/dev/null; then
+    record "network" "PASS" "network:https-tcp443" "bounded HTTPS request succeeded; TCP/TLS path works"
+  else record "network" "WARNING" "network:https-tcp443" "bounded HTTPS probe failed"; fi
+else record "network" "SKIPPED" "network:https-tcp443" "curl unavailable"; fi
+
+if has ss; then
+  LISTEN_TCP="$(ss -H -ltn 2>/dev/null | awk 'END {print NR+0}')"
+  LISTEN_UDP="$(ss -H -lun 2>/dev/null | awk 'END {print NR+0}')"
+  record "network" "PASS" "network:listeners" "local listening sockets: TCP=$LISTEN_TCP UDP=$LISTEN_UDP"
+else record "network" "SKIPPED" "network:listeners" "ss unavailable"; fi
+record "network" "WARNING" "network:udp443" "UDP reachability cannot be established reliably by a local listener inventory; verify with provider/network-side test"
+record "network" "WARNING" "network:dns-leak" "server-side resolver probe does not prove client DNS privacy; test from each client"
+record "network" "WARNING" "network:ipv6-leak" "server address inventory does not prove tunnel/client IPv6 routing; test full-tunnel behavior on clients"
+
+# 4. Firewall aggregation. Conservative evidence model; no backend is modified.
+section "4. Firewall"
+FW_TOOLING=false FW_NEEDS_ROOT=false FW_UNKNOWN_STATE=false FW_UNKNOWN_POLICY=false FW_CONFLICT=false FW_RESTRICTIVE=false FW_RUNNING=false FW_RULESET=false
+FW_DETAILS=()
+
+if has ufw; then
+  FW_TOOLING=true
+  UFW_OUT="$(ufw status verbose 2>&1)"; UFW_RC=$?
+  if printf '%s' "$UFW_OUT" | grep -Eqi 'permission denied|must be run as root|not permitted'; then FW_NEEDS_ROOT=true; FW_DETAILS+=("ufw=needs-root")
+  elif ((UFW_RC!=0)); then FW_UNKNOWN_STATE=true; FW_DETAILS+=("ufw=unknown-state")
+  elif printf '%s' "$UFW_OUT" | grep -Eqi '^Status: active'; then
+    FW_RUNNING=true
+    if printf '%s' "$UFW_OUT" | grep -Eqi 'Default: deny \(incoming\)'; then FW_RESTRICTIVE=true; FW_DETAILS+=("ufw=active-default-deny-incoming")
+    elif printf '%s' "$UFW_OUT" | grep -Eqi 'Default: allow \(incoming\)'; then FW_CONFLICT=true; FW_DETAILS+=("ufw=active-default-allow-incoming")
+    else FW_UNKNOWN_POLICY=true; FW_DETAILS+=("ufw=active-policy-unknown"); fi
+  elif printf '%s' "$UFW_OUT" | grep -Eqi '^Status: inactive'; then FW_DETAILS+=("ufw=inactive")
+  else FW_UNKNOWN_STATE=true; FW_DETAILS+=("ufw=unrecognized"); fi
+fi
+
+if has firewall-cmd; then
+  FW_TOOLING=true
+  FC_OUT="$(firewall-cmd --state 2>&1)"; FC_RC=$?
+  if printf '%s' "$FC_OUT" | grep -Eqi 'permission denied|not authorized'; then FW_NEEDS_ROOT=true; FW_DETAILS+=("firewalld=needs-root")
+  elif ((FC_RC!=0)); then
+    if printf '%s' "$FC_OUT" | grep -Eqi 'not running|not active'; then FW_DETAILS+=("firewalld=inactive")
+    else FW_UNKNOWN_STATE=true; FW_DETAILS+=("firewalld=unknown-state"); fi
+  elif [[ "$FC_OUT" == *running* ]]; then FW_RUNNING=true; FW_UNKNOWN_POLICY=true; FW_DETAILS+=("firewalld=running-zone-policy-not-fully-parsed")
+  else FW_UNKNOWN_STATE=true; FW_DETAILS+=("firewalld=unrecognized"); fi
+fi
+
+if has nft; then
+  FW_TOOLING=true
+  NFT_OUT="$(nft list ruleset 2>&1)"; NFT_RC=$?
+  if printf '%s' "$NFT_OUT" | grep -Eqi 'permission denied|operation not permitted'; then FW_NEEDS_ROOT=true; FW_DETAILS+=("nft=needs-root")
+  elif ((NFT_RC!=0)); then FW_UNKNOWN_STATE=true; FW_DETAILS+=("nft=unknown-state")
+  elif [[ -n "$NFT_OUT" ]]; then
+    FW_RULESET=true
+    # Deliberately conservative text parser: count input base chains and policies.
+    NFT_INPUT="$(printf '%s\n' "$NFT_OUT" | awk '
+      /^\s*chain[[:space:]]+input[[:space:]]*\{/ {inside=1; depth=1; next}
+      inside { if ($0 ~ /\{/) depth++; if ($0 ~ /\}/) depth--; if ($0 ~ /policy[[:space:]]+(drop|reject)/) d++; if ($0 ~ /policy[[:space:]]+accept/) a++; if (depth<=0) inside=0 }
+      END {print d+0, a+0}
+    ')"
+    read -r ND NA <<< "$NFT_INPUT"
+    if ((ND>0 && NA==0)); then FW_RESTRICTIVE=true; FW_DETAILS+=("nft=input-base-chain-policy-drop-or-reject")
+    elif ((NA>0 && ND>0)); then FW_CONFLICT=true; FW_DETAILS+=("nft=mixed-input-base-chain-policies")
+    elif ((NA>0)); then FW_CONFLICT=true; FW_DETAILS+=("nft=input-base-chain-policy-accept")
+    else FW_UNKNOWN_POLICY=true; FW_DETAILS+=("nft=ruleset-present-input-policy-not-parsed"); fi
+  else FW_DETAILS+=("nft=empty-ruleset"); fi
+fi
+
+for cmd in iptables ip6tables; do
+  if has "$cmd"; then
+    FW_TOOLING=true
+    IPT_OUT="$("$cmd" -S INPUT 2>&1)"; IPT_RC=$?
+    if printf '%s' "$IPT_OUT" | grep -Eqi 'permission denied|must be root|operation not permitted'; then FW_NEEDS_ROOT=true; FW_DETAILS+=("$cmd=needs-root")
+    elif ((IPT_RC!=0)); then FW_UNKNOWN_STATE=true; FW_DETAILS+=("$cmd=unknown-state")
+    elif printf '%s\n' "$IPT_OUT" | grep -Eq '^-P INPUT DROP$'; then FW_RESTRICTIVE=true; FW_DETAILS+=("$cmd=INPUT-DROP")
+    elif printf '%s\n' "$IPT_OUT" | grep -Eq '^-P INPUT ACCEPT$'; then FW_CONFLICT=true; FW_DETAILS+=("$cmd=INPUT-ACCEPT")
+    else FW_UNKNOWN_POLICY=true; FW_DETAILS+=("$cmd=INPUT-policy-unknown"); fi
+  fi
 done
-if (("${#MISSING_TOOLS[@]}" == 0)); then
-  record "$PHASE_CRITICAL" "PASS" "critical:utilities" "required baseline utilities are available"
-else
-  record "$PHASE_CRITICAL" "WARNING" "critical:utilities" "missing utilities: ${MISSING_TOOLS[*]}"
-fi
 
-# Phase 2: Basic inventory. These checks are independent of root and systemd.
-section "$PHASE_BASELINE"
+FW_SUMMARY="${FW_DETAILS[*]:-no-firewall-tool-detected}"
+if [[ "$FW_TOOLING" == false ]]; then record "firewall" "WARNING" "fw:effective" "no supported firewall inspection tool found"
+elif [[ "$FW_NEEDS_ROOT" == true && "$FW_RESTRICTIVE" == false && "$FW_RUNNING" == false && "$FW_RULESET" == false ]]; then record "firewall" "SKIPPED" "fw:effective" "all available backend evidence requires root; $FW_SUMMARY"
+elif [[ "$FW_UNKNOWN_STATE" == true ]]; then record "firewall" "WARNING" "fw:effective" "backend state could not be established; $FW_SUMMARY"
+elif [[ "$FW_UNKNOWN_POLICY" == true ]]; then record "firewall" "WARNING" "fw:effective" "active/present backend policy is not fully understood; $FW_SUMMARY"
+elif [[ "$FW_CONFLICT" == true ]]; then record "firewall" "WARNING" "fw:effective" "potential permissive or conflicting backend policy; $FW_SUMMARY"
+elif [[ "$FW_NEEDS_ROOT" == true ]]; then record "firewall" "WARNING" "fw:effective" "one or more backends could not be inspected with current privileges; $FW_SUMMARY"
+elif [[ "$FW_RESTRICTIVE" == true ]]; then record "firewall" "PASS" "fw:effective" "restrictive policy evidence observed; not proof of complete packet-path security; $FW_SUMMARY"
+elif [[ "$FW_RUNNING" == true || "$FW_RULESET" == true ]]; then record "firewall" "WARNING" "fw:effective" "firewall present/running but restrictive policy not established; $FW_SUMMARY"
+else record "firewall" "WARNING" "fw:effective" "no restrictive active policy established; $FW_SUMMARY"; fi
 
-if [[ -r /proc/meminfo ]]; then
-  MEM_TOTAL_KB="$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo)"
-  MEM_AVAILABLE_KB="$(awk '/^MemAvailable:/ {print $2; exit}' /proc/meminfo)"
-  if [[ "$MEM_TOTAL_KB" =~ ^[0-9]+$ && "$MEM_AVAILABLE_KB" =~ ^[0-9]+$ ]]; then
-    record "$PHASE_BASELINE" "PASS" "system:memory" "total=$((MEM_TOTAL_KB / 1024)) MiB; available=$((MEM_AVAILABLE_KB / 1024)) MiB"
-  else
-    record "$PHASE_BASELINE" "WARNING" "system:memory" "memory values could not be parsed from /proc/meminfo"
+# 5. SSH, active services and listening sockets.
+section "5. Services and SSH"
+if has ss; then
+  PORTS="$(ss -H -ltn 2>/dev/null | awk '{print $4}' | paste -sd ',' -)"
+  record "services" "PASS" "services:tcp-listeners" "TCP listening endpoints=${PORTS:-none}"
+else record "services" "SKIPPED" "services:tcp-listeners" "ss unavailable"; fi
+
+SSHD_CONFIG="$(root_path /etc/ssh/sshd_config)"
+if [[ -f "$SSHD_CONFIG" ]]; then
+  if has stat; then
+    SSH_META="$(stat -c '%a:%u:%g' "$SSHD_CONFIG" 2>/dev/null || true)"
+    SSH_MODE="${SSH_META%%:*}"; SSH_OWNER="$(printf '%s' "$SSH_META" | cut -d: -f2)"
+    if [[ "$SSH_OWNER" == 0 && "$SSH_MODE" =~ ^[0-7]{3,4}$ ]] && (( (8#$SSH_MODE & 0022) == 0 )); then
+      record "services" "PASS" "ssh:config-permissions" "sshd_config root-owned and not group/world writable (mode=$SSH_MODE; 0644 is acceptable)"
+    else record "services" "WARNING" "ssh:config-permissions" "sshd_config ownership/mode needs review (metadata=$SSH_META)"; fi
+  else record "services" "SKIPPED" "ssh:config-permissions" "stat unavailable"; fi
+  if has sshd && is_root; then
+    SSH_TEST="$(sshd -t -f "$SSHD_CONFIG" 2>&1)"; SSH_RC=$?
+    if ((SSH_RC==0)); then record "services" "PASS" "ssh:config-syntax" "sshd configuration syntax valid"
+    else record "services" "WARNING" "ssh:config-syntax" "sshd -t reported configuration errors"; fi
+  else record "services" "SKIPPED" "ssh:config-syntax" "sshd unavailable or root required"; fi
+else record "services" "WARNING" "ssh:config" "sshd_config not found; SSH may be absent or configured elsewhere"; fi
+
+if has systemctl && [[ -d "$(root_path /run/systemd/system)" ]]; then
+  RUNNING_SERVICES="$(systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | awk 'END {print NR+0}')"
+  record "services" "PASS" "services:running-count" "systemd running service count=$RUNNING_SERVICES"
+else record "services" "SKIPPED" "services:running-count" "systemd runtime unavailable"; fi
+
+# 6. Updates. Simulation only; no apt update/install/upgrade is performed.
+section "6. Updates"
+if [[ "$OS_ID" == ubuntu || "$OS_ID" == debian ]]; then
+  LIST_DIR="$(root_path /var/lib/apt/lists)"
+  NOW="$(date +%s 2>/dev/null || printf 0)"
+  LATEST=0
+  if [[ -d "$LIST_DIR" ]] && has find; then
+    while IFS= read -r mt; do [[ "$mt" =~ ^[0-9]+$ ]] && ((mt>LATEST)) && LATEST=$mt; done < <(find "$LIST_DIR" -maxdepth 1 -type f -name '*Packages*' -printf '%T@\n' 2>/dev/null | awk '{printf "%d\n",$1}')
   fi
+  if ((LATEST==0 || NOW==0)); then INDEX_FRESH="unknown"
+  elif ((LATEST>NOW+300)); then INDEX_FRESH="unknown(clock-skew)"
+  elif ((NOW-LATEST<=604800)); then INDEX_FRESH="fresh-estimate"
+  elif ((NOW-LATEST<=1209600)); then INDEX_FRESH="aging-estimate"
+  else INDEX_FRESH="stale-estimate"; fi
+
+  if has apt-get; then
+    APT_SIM="$(apt-get -s -o Debug::NoLocking=1 upgrade 2>&1)"; APT_RC=$?
+    if ((APT_RC!=0)); then record "updates" "SKIPPED" "updates:apt-simulation" "apt-get simulation failed; index=$INDEX_FRESH"
+    elif printf '%s\n' "$APT_SIM" | grep -Eq '^[0-9]+ upgraded, [0-9]+ newly installed'; then
+      UPGRADES="$(printf '%s\n' "$APT_SIM" | awk '/^[0-9]+ upgraded, [0-9]+ newly installed/ {print $1;exit}')"
+      if [[ "$UPGRADES" =~ ^[0-9]+$ ]] && ((UPGRADES>0)); then record "updates" "WARNING" "updates:apt-simulation" "$UPGRADES package upgrade(s) indicated by simulation; index=$INDEX_FRESH"
+      elif [[ "$INDEX_FRESH" == fresh-estimate ]]; then record "updates" "WARNING" "updates:apt-simulation" "no upgrade count indicated; simulation is not a full security audit; index=$INDEX_FRESH"
+      else record "updates" "WARNING" "updates:apt-simulation" "no upgrade count indicated but package index freshness is $INDEX_FRESH"; fi
+    else record "updates" "WARNING" "updates:apt-simulation" "simulation output not recognized; index=$INDEX_FRESH"; fi
+  else record "updates" "SKIPPED" "updates:apt-simulation" "apt-get unavailable; index=$INDEX_FRESH"; fi
+
+  if has unattended-upgrade; then
+    if is_root; then
+      UU_OUT="$(unattended-upgrade --dry-run --debug 2>&1)"; UU_RC=$?
+      if ((UU_RC==0)) && [[ "$INDEX_FRESH" == fresh-estimate ]] && printf '%s' "$UU_OUT" | grep -Eqi 'No packages found that can be upgraded unattended'; then
+        record "updates" "PASS" "updates:unattended-policy" "no packages pending under unattended-upgrade policy; index-freshness=$INDEX_FRESH (estimate only; not a full security audit)"
+      elif ((UU_RC==0)); then record "updates" "WARNING" "updates:unattended-policy" "dry-run completed but no authoritative no-pending result; index=$INDEX_FRESH"
+      else record "updates" "WARNING" "updates:unattended-policy" "unattended-upgrade dry-run returned error; index=$INDEX_FRESH"; fi
+    else record "updates" "SKIPPED" "updates:unattended-policy" "root required for unattended-upgrade dry-run"; fi
+  else record "updates" "SKIPPED" "updates:unattended-policy" "unattended-upgrade unavailable"; fi
 else
-  record "$PHASE_BASELINE" "SKIPPED" "system:memory" "/proc/meminfo is unavailable"
+  record "updates" "SKIPPED" "updates:apt-simulation" "APT checks apply only to verified Debian/Ubuntu family"
+  record "updates" "SKIPPED" "updates:unattended-policy" "APT checks apply only to verified Debian/Ubuntu family"
 fi
 
-if check_command nproc; then
-  CPU_COUNT="$(nproc 2>/dev/null || true)"
-  if [[ "$CPU_COUNT" =~ ^[0-9]+$ && "$CPU_COUNT" -gt 0 ]]; then
-    record "$PHASE_BASELINE" "PASS" "system:cpu" "logical CPU count=$CPU_COUNT"
-  else
-    record "$PHASE_BASELINE" "WARNING" "system:cpu" "nproc returned an unusable value"
-  fi
+# 7. Sensitive path permissions. No file contents or key material are read.
+section "7. Permissions"
+check_sensitive_path() {
+  local path="$1" expected="$2" label="$3" meta mode uid
+  local full; full="$(root_path "$path")"
+  if [[ ! -e "$full" && ! -L "$full" ]]; then record "permissions" "SKIPPED" "$label" "path absent: $path"; return; fi
+  if [[ -L "$full" ]]; then record "permissions" "WARNING" "$label" "sensitive path is a symlink: $path"; return; fi
+  if ! has stat; then record "permissions" "SKIPPED" "$label" "stat unavailable"; return; fi
+  meta="$(stat -c '%a:%u' "$full" 2>/dev/null || true)"
+  mode="${meta%%:*}"; uid="${meta##*:}"
+  if [[ "$uid" != 0 || ! "$mode" =~ ^[0-7]{3,4}$ ]]; then record "permissions" "WARNING" "$label" "owner/mode could not be validated (metadata=$meta)"
+  elif (( (8#$mode & expected) != 0 )); then record "permissions" "WARNING" "$label" "permissions too broad for $path (mode=$mode)"
+  else record "permissions" "PASS" "$label" "root-owned and restrictive mode=$mode"; fi
+}
+if is_root; then
+  check_sensitive_path /etc/ssh/ssh_host_ed25519_key 0077 "permissions:ssh-host-private-key"
+  check_sensitive_path /etc/ssh/ssh_host_rsa_key 0077 "permissions:ssh-host-private-key-rsa"
+  check_sensitive_path /root/.ssh 0077 "permissions:root-ssh-directory"
+  check_sensitive_path /etc/wireguard 0077 "permissions:wireguard-directory"
 else
-  record "$PHASE_BASELINE" "SKIPPED" "system:cpu" "nproc is unavailable"
+  for label in ssh-host-private-key ssh-host-private-key-rsa root-ssh-directory wireguard-directory; do record "permissions" "SKIPPED" "permissions:$label" "root required to validate protected path ownership and modes"; done
 fi
 
-if check_command df; then
-  DISK_LINE="$(df -Pm / 2>/dev/null | awk 'NR==2 {print $2, $4; exit}')"
-  read -r DISK_TOTAL_MB DISK_AVAILABLE_MB <<< "$DISK_LINE"
-  if [[ "$DISK_TOTAL_MB" =~ ^[0-9]+$ && "$DISK_AVAILABLE_MB" =~ ^[0-9]+$ ]]; then
-    record "$PHASE_BASELINE" "PASS" "system:disk" "root filesystem total=${DISK_TOTAL_MB} MB; available=${DISK_AVAILABLE_MB} MB"
-  else
-    record "$PHASE_BASELINE" "WARNING" "system:disk" "could not parse root filesystem capacity"
-  fi
-else
-  record "$PHASE_BASELINE" "SKIPPED" "system:disk" "df is unavailable"
+# 8. Verdict. READY is deliberately withheld until integration and test gates are complete.
+section "8. Final"
+FINAL_STATUS="READY"
+if ((CRITICAL_FAILURES>0)); then FINAL_STATUS="NOT_READY"
+elif ((WARNINGS>0 || SKIPPED_COUNT>0)); then FINAL_STATUS="READY_WITH_WARNINGS"; fi
+# This development build is not yet a release candidate, regardless of host evidence.
+FINAL_STATUS="NOT_READY"
+printf 'Records: %s | BLOCKED=%s WARNING=%s SKIPPED=%s\n' "${#R_ID[@]}" "$BLOCKED_COUNT" "$WARNINGS" "$SKIPPED_COUNT" >&2
+printf 'FINAL STATUS: %s\n' "$FINAL_STATUS" >&2
+printf 'Development gate: NOT_READY until isolated harness, complete parser review, and clean Ubuntu VM validation pass.\n' >&2
+
+if [[ "$MODE" == "--json" ]]; then
+  if has python3; then
+    python3 -c 'import json,sys
+status=sys.argv[1]; blocked=int(sys.argv[2]); n=int(sys.argv[3]); a=sys.argv[4:]; p=a[:n]; s=a[n:2*n]; ids=a[2*n:3*n]; d=a[3*n:4*n]
+print(json.dumps({"version":"0.2.0-dev","final_status":status,"critical_failures":blocked,"results":[{"phase":p[i],"status":s[i],"id":ids[i],"detail":d[i]} for i in range(n)]},ensure_ascii=False))' "$FINAL_STATUS" "$CRITICAL_FAILURES" "${#R_ID[@]}" "${R_PHASE[@]}" "${R_STATUS[@]}" "${R_ID[@]}" "${R_DETAIL[@]}"
+  else printf '{"version":"0.2.0-dev","final_status":"NOT_READY","error":"python3 unavailable"}\n'; fi
 fi
-
-section "Final"
-printf 'Critical BLOCKED records: %s\n' "$CRITICAL_FAILURES"
-printf 'FINAL STATUS: NOT_READY\n'
-printf 'Reason: version %s is a partial foundation; network, firewall, SSH, updates, permissions, JSON output, and test harness are not implemented.\n' "$VERSION"
-printf 'No changes were made to the host.\n'
-
-# Intentionally non-zero: this partial script is not an approval to deploy.
 exit 2
