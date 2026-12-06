@@ -38,8 +38,8 @@ EOF
 cat > "$STUB/ip" <<'EOF'
 #!/bin/sh
 case "$*" in
-  *'addr show scope global'*'-4'*) echo '2: eth0 inet 192.0.2.10/24 scope global eth0' ;;
-  *'addr show scope global'*'-6'*) ;;
+  *'-4 addr show scope global'*) echo '2: eth0 inet 192.0.2.10/24 scope global eth0' ;;
+  *'-6 addr show scope global'*) ;;
   *'-4 route show default'*) echo 'default via 192.0.2.1 dev eth0' ;;
   *'-6 route show default'*) ;;
 esac
@@ -105,6 +105,7 @@ assert d["final_status"]=="NOT_READY", d
 ids={x["id"]:x for x in d["results"]}
 assert ids["critical:systemd"]["status"]=="WARNING", ids["critical:systemd"]
 assert "degraded" in ids["critical:systemd"]["detail"]
+assert ids["network:ipv4-address"]["status"]=="PASS", ids["network:ipv4-address"]
 assert "system:memory" in ids
 assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
 assert ids["updates:unattended-policy"]["status"]=="SKIPPED"
