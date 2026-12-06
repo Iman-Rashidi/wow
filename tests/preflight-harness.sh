@@ -391,6 +391,28 @@ assert "ipv6-config-unverified-or-disabled" in ids["fw:effective"]["detail"], id
 print("PASS: UFW default-deny with IPv6 disabled/unverified cannot produce firewall PASS")
 PY
 
+# Active IPv6 with only IPv4 iptables evidence must remain WARNING.
+STUB_NO_IPV6="$TMP/no-ipv6-backend-bin"
+mkdir -p "$STUB_NO_IPV6"
+for item in "$STUB"/*; do
+  name="$(basename "$item")"
+  case "$name" in ip6tables|ufw) continue ;; esac
+  ln -s "$item" "$STUB_NO_IPV6/$name"
+done
+set +e
+STUB_IPV6_ADDR=1 STUB_IPV6_ROUTE=default STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_IPTABLES_MODE=drop WOW_AUDIT_ROOT="$FS" PATH="$ROOT_STUB:$STUB_NO_IPV6:/usr/bin:/bin" bash "$SCRIPT" --json >"$TMP/ipv6-no-backend.json" 2>"$TMP/ipv6-no-backend.log"
+IPV6_BACKEND_RC=$?
+set -e
+[[ "$IPV6_BACKEND_RC" -eq 2 ]] || fail "missing IPv6 firewall backend fixture must return development exit 2"
+python3 - "$TMP/ipv6-no-backend.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "active-but-no-explicit-ipv6-firewall-evidence" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: active IPv6 with IPv4-only firewall evidence cannot produce firewall PASS")
+PY
+
 set +e
 WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=drop PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/root.json" 2>"$TMP/root.log"
 ROOT_RC=$?
