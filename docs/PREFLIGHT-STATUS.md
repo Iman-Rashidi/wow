@@ -105,3 +105,14 @@ Hosting acceptance remains a separate gate. No VPS is currently approved or prov
 - Harness also removes the fixture's `/run/systemd/system` directory and verifies that the audit reports Systemd BLOCKED rather than assuming a healthy service manager.
 - This remains stub-based state-machine coverage plus non-root runner smoke; it is not a root-complete Ubuntu VM or VPS acceptance test.
 - PR #1 remains Draft/Open/Unmerged; main and host/network configuration remain unchanged.
+
+
+## Static read-only contract scan expansion — Run #174 (2026-12-06)
+
+- Commit: `080e751b2f9dbe6ae1a33fade007e911d61b69d6`.
+- GitHub Actions Run #174 / ID `47602810691`: SUCCESS on GitHub-hosted Ubuntu 24.04.
+- Bash syntax, ShellCheck, expanded offline harness, and live read-only runner smoke all passed.
+- Harness now scans the audit source for common mutating package-manager, service-manager, firewall, nftables, iptables, routing, sysctl, account, key-generation, and filesystem command forms. Full-line comments are excluded from this scan.
+- The scanner self-test injects representative `ip route add` and `apt-get install` commands into a temporary fixture and verifies that both are detected.
+- This is a conservative pattern scan, not a formal proof that arbitrary shell code is side-effect-free. Manual source review and VM validation remain release gates.
+- PR #1 remains Draft/Open/Unmerged; main and host/network configuration remain unchanged.
