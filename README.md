@@ -57,3 +57,6 @@ python3 scripts/validate-peers.py
 ```
 
 The Preflight workflow runs `bash -n`, ShellCheck, and an isolated harness. These are development tests, not a clean Ubuntu VM test or host-readiness proof. See [Preflight implementation status](docs/PREFLIGHT-STATUS.md) and run the offline harness with `bash tests/preflight-harness.sh`.
+
+
+Latest Systemd regression validation: GitHub Actions Run #171 / ID `47602678883` on commit `d34f9f43ccc63f004ce61e4dc5bb963020268e94` passed Bash syntax, ShellCheck, the expanded offline harness (all Systemd state classifications and missing runtime directory), and the Ubuntu 24.04 read-only runner smoke. This is not a root-complete VM or VPS acceptance test.
