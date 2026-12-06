@@ -171,6 +171,7 @@ if has ss; then
   record "network" "PASS" "network:listeners" "local listening sockets: TCP=$LISTEN_TCP UDP=$LISTEN_UDP"
 else record "network" "SKIPPED" "network:listeners" "ss unavailable"; fi
 record "network" "WARNING" "network:udp443" "UDP reachability cannot be established reliably by a local listener inventory; verify with provider/network-side test"
+record "network" "WARNING" "network:public-inbound-reachability" "outbound probes and local listeners do not prove inbound public reachability or provider NAT/firewall mapping; verify from an external host"
 record "network" "WARNING" "network:dns-leak" "server-side resolver probe does not prove client DNS privacy; test from each client"
 record "network" "WARNING" "network:ipv6-leak" "server address inventory does not prove tunnel/client IPv6 routing; test full-tunnel behavior on clients"
 
