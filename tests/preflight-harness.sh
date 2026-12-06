@@ -70,6 +70,10 @@ fi
 EOF
 cat > "$STUB/firewall-cmd" <<'EOF'
 #!/bin/sh
+if [ "${STUB_FIREWALLD_MODE:-inactive}" = running ]; then
+  echo 'running'
+  exit 0
+fi
 echo 'not running' >&2
 exit 1
 EOF
@@ -127,12 +131,11 @@ EOF
 for cmd in iptables ip6tables; do
 cat > "$STUB/$cmd" <<'EOF'
 #!/bin/sh
-if [ "${STUB_NFT_MODE:-permission}" = drop ]; then
-  echo '-P INPUT DROP'
-  exit 0
-fi
-echo 'Permission denied (you must be root)' >&2
-exit 1
+case "${STUB_IPTABLES_MODE:-permission}" in
+  drop) echo '-P INPUT DROP'; exit 0 ;;
+  accept) echo '-P INPUT ACCEPT'; exit 0 ;;
+  *) echo 'Permission denied (you must be root)' >&2; exit 1 ;;
+esac
 EOF
 done
 cat > "$STUB/apt-get" <<'EOF'
@@ -271,5 +274,35 @@ if sys.argv[2]=="mixed":
 print("PASS: nftables multiple input chains "+sys.argv[2]+" => "+actual)
 PY
 done
+
+# F16: readable restrictive evidence must not hide another backend's root-limited state.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=drop STUB_IPTABLES_MODE=permission PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-root-limited.json" 2>"$TMP/fw-root-limited.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "root-limited firewall fixture must return development exit 2"
+python3 - "$TMP/fw-root-limited.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "needs-root" in ids["fw:effective"]["detail"], ids["fw:effective"]
+print("PASS: restrictive nftables evidence plus unreadable iptables cannot produce firewall PASS")
+PY
+
+# Running firewalld remains unknown-policy until zones are fully parsed.
+set +e
+WOW_AUDIT_ROOT="$FS" STUB_SYSTEMD_STATE=running STUB_NFT_MODE=permission STUB_FIREWALLD_MODE=running PATH="$ROOT_STUB:$STUB:$PATH" bash "$SCRIPT" --json >"$TMP/fw-firewalld.json" 2>"$TMP/fw-firewalld.log"
+FW_RC=$?
+set -e
+[[ "$FW_RC" -eq 2 ]] || fail "firewalld fixture must return development exit 2"
+python3 - "$TMP/fw-firewalld.json" <<'PY' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+ids={x["id"]:x for x in d["results"]}
+assert ids["fw:effective"]["status"]=="WARNING", ids["fw:effective"]
+assert "firewalld=running-zone-policy-not-fully-parsed" in ids["fw:effective"]["detail"]
+print("PASS: running firewalld without zone parsing cannot produce firewall PASS")
+PY
 
 printf 'ALL HARNESS TESTS PASSED\n'
