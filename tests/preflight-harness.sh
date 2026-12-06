@@ -71,12 +71,26 @@ exit 1
 EOF
 cat > "$STUB/nft" <<'EOF'
 #!/bin/sh
+if [ "${STUB_NFT_MODE:-permission}" = drop ]; then
+  cat <<'RULES'
+table inet filter {
+ chain input {
+  type filter hook input priority filter; policy drop;
+ }
+}
+RULES
+  exit 0
+fi
 echo 'Operation not permitted' >&2
 exit 1
 EOF
 for cmd in iptables ip6tables; do
 cat > "$STUB/$cmd" <<'EOF'
 #!/bin/sh
+if [ "${STUB_NFT_MODE:-permission}" = drop ]; then
+  echo '-P INPUT DROP'
+  exit 0
+fi
 echo 'Permission denied (you must be root)' >&2
 exit 1
 EOF
