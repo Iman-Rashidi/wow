@@ -23,7 +23,7 @@
 
 ## Validation evidence
 
-Latest successful GitHub Actions run: **#59 / run ID 47598042898**.
+Latest verified successful GitHub Actions run before the newest harness-only commits: **#61 / run ID 47598088410** (commit `4cd3f6bcab39b785b85212060d9d4381ec30486d`). Run #59 / `47598042898` also completed successfully earlier.
 
 - Bash syntax: PASS.
 - ShellCheck: PASS.
